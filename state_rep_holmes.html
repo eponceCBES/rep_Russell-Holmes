@@ -1,0 +1,2074 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Russell E. Holmes — CBES</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700;900&family=DM+Mono:wght@500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+:root{
+  --party-D:#4f9af5; --party-R:#ef4444; --party-I:#c084fc; --party-:#94a3b8;
+  --gender-Female:#f472b6; --gender-Male:#7dd3fc; --gender-Other:#a78bfa;
+  --age-1:#f59e0b; --age-2:#22d3ee; --age-3:#34d399; --age-4:#6366f1; --age-5:#94a3b8;
+  --eth-1:#a78bfa; --eth-2:#ef4444; --eth-3:#06b6d4; --eth-4:#10b981; --eth-5:#f59e0b; --eth-6:#fb923c; --eth-7:#94a3b8;
+  --r-1:#ef4444; --r-2:#f97316; --r-3:#fbbf24; --r-4:#a78bfa; --r-5:#60a5fa; --r-6:#34d399; --r-7:#f472b6; --r-8:#fb923c;
+  --inc-Low:#fb923c; --inc-Higher:#34d399; --mh-MassHealth:#a78bfa; --mh-No:#94a3b8;
+  --transition:0.45s cubic-bezier(0.22,1,0.36,1);
+  --accent:#7dd3fc;
+  /* CBES brand */
+  --cbes-blue:#0ea5e9;
+  --cbes-blue-deep:#0369a1;
+  --cbes-cyan:#22d3ee;
+  --glass-blur:blur(20px) saturate(1.4);
+}
+[data-theme="dark"]{
+  --bg:#070b15; --bg2:#0a1020; --card:#101a30; --card-2:#162243;
+  --card-glass:color-mix(in oklab, #101a30, transparent 35%);
+  --card-glass-2:color-mix(in oklab, #162243, transparent 30%);
+  --border:rgba(148,163,184,0.10); --border-strong:rgba(148,163,184,0.25);
+  --border-glass:rgba(148,163,184,0.18);
+  --text:#e2e8f0; --text-strong:#f8fafc; --muted:#94a3b8; --muted-2:#64748b;
+  --shadow:0 30px 60px -30px rgba(0,0,0,0.85), 0 10px 30px -15px rgba(0,0,0,0.6);
+  --hero-glow:radial-gradient(60% 80% at 30% 20%, rgba(125,211,252,0.18), transparent 60%),
+              radial-gradient(50% 70% at 80% 30%, rgba(167,139,250,0.20), transparent 60%),
+              radial-gradient(50% 70% at 50% 90%, rgba(244,114,182,0.12), transparent 60%);
+  --grid-color:rgba(148,163,184,0.07);
+  --map-tiles:https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png;
+  --district-fill:rgba(125,211,252,0.18);
+  --district-stroke:#7dd3fc;
+  --accent:#7dd3fc;
+}
+[data-theme="light"]{
+  /* CBES blue palette: warm white with sky-blue undertone */
+  --bg:#eaf4fb;
+  --bg2:#f7fbfe;
+  --card:rgba(255,255,255,0.55);
+  --card-2:rgba(241,249,254,0.6);
+  --card-glass:rgba(255,255,255,0.45);
+  --card-glass-2:rgba(241,249,254,0.50);
+  --border:rgba(14,165,233,0.16);
+  --border-strong:rgba(14,165,233,0.30);
+  --border-glass:rgba(14,165,233,0.24);
+  --text:#0c2742; --text-strong:#012137; --muted:#456279; --muted-2:#6e8aa1;
+  --shadow:0 30px 60px -30px rgba(3,105,161,0.25), 0 10px 30px -15px rgba(3,105,161,0.18);
+  --hero-glow:radial-gradient(60% 80% at 30% 20%, rgba(14,165,233,0.30), transparent 60%),
+              radial-gradient(50% 70% at 80% 30%, rgba(34,211,238,0.30), transparent 60%),
+              radial-gradient(50% 70% at 50% 90%, rgba(125,211,252,0.20), transparent 60%);
+  --grid-color:rgba(14,165,233,0.07);
+  --map-tiles:https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png;
+  --district-fill:rgba(14,165,233,0.22);
+  --district-stroke:#0284c7;
+  --accent:#0284c7;
+}
+[data-theme="light"] body{
+  background:
+    radial-gradient(ellipse 80% 60% at 100% 0%, rgba(34,211,238,0.18), transparent 65%),
+    radial-gradient(ellipse 70% 50% at 0% 100%, rgba(14,165,233,0.18), transparent 60%),
+    var(--bg);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  font-family:'DM Sans',system-ui,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  font-feature-settings:"ss01","cv11";
+  transition:background var(--transition), color var(--transition);
+  overflow-x:hidden;
+  line-height:1.5;
+}
+a{color:inherit;text-decoration:none}
+
+/* page-wide cinematic Boston backdrop */
+.page-bg{
+  position:fixed; inset:0; z-index:-10;
+  pointer-events:none; overflow:hidden;
+}
+.page-bg-img{
+  position:absolute; inset:-6%;
+  background:url("https://raw.githubusercontent.com/eponceCBES/dashboard_animations/3be4ba88d8857bb5b6e3719b9342b23f0caad697/boston.png") center/cover no-repeat;
+  opacity:0.22;
+  filter:blur(2px) saturate(0.95);
+  transition:transform 0.6s cubic-bezier(0.22,1,0.36,1), opacity var(--transition);
+  will-change:transform;
+  --px:0; --py:0;
+  transform:translate3d(calc(var(--px)*-22px), calc(var(--py)*-22px), 0) scale(1.06);
+  animation:bgZoom 50s ease-in-out infinite alternate;
+}
+[data-theme="light"] .page-bg-img{opacity:0.16; filter:blur(2px) saturate(0.7) brightness(1.15)}
+@keyframes bgZoom{
+  0%{transform:translate3d(calc(var(--px)*-22px), calc(var(--py)*-22px), 0) scale(1.06)}
+  100%{transform:translate3d(calc(var(--px)*-22px), calc(var(--py)*-22px), 0) scale(1.14)}
+}
+.page-bg-tint{
+  position:absolute; inset:0;
+  background:
+    radial-gradient(ellipse 80% 60% at 100% 0%, color-mix(in oklab, var(--accent), transparent 75%), transparent 55%),
+    radial-gradient(ellipse 70% 50% at 0% 100%, color-mix(in oklab, var(--accent), transparent 75%), transparent 55%);
+  mix-blend-mode:soft-light;
+}
+[data-theme="light"] .page-bg-tint{mix-blend-mode:multiply; opacity:0.65}
+
+/* topbar */
+.topbar{
+  position:fixed; top:0; left:0; right:0; z-index:50;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:10px 32px;
+  min-height:72px;
+  backdrop-filter:var(--glass-blur);
+  -webkit-backdrop-filter:var(--glass-blur);
+  background:color-mix(in oklab, var(--bg), transparent 55%);
+  border-bottom:1px solid var(--border);
+  transition:background var(--transition), border-color var(--transition);
+}
+.brand{display:inline-flex; align-items:center; height:48px}
+.brand img{height:48px; width:auto; display:block}
+.topbar-right{display:flex; align-items:center; gap:16px}
+.topbar a.back{font-size:13px; color:var(--muted); font-weight:500}
+.topbar a.back:hover{color:var(--text-strong)}
+.theme-btn{
+  width:38px; height:38px; border-radius:999px;
+  border:1px solid var(--border-glass);
+  background:var(--card-glass);
+  backdrop-filter:var(--glass-blur);
+  -webkit-backdrop-filter:var(--glass-blur);
+  color:var(--text); cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  transition:all var(--transition);
+}
+.theme-btn:hover{transform:translateY(-1px); border-color:var(--accent); color:var(--accent)}
+.theme-btn svg{width:18px;height:18px}
+[data-theme="dark"] .theme-btn .sun{display:block} [data-theme="dark"] .theme-btn .moon{display:none}
+[data-theme="light"] .theme-btn .sun{display:none}  [data-theme="light"] .theme-btn .moon{display:block}
+
+/* profile layout: legislator on left (fixed), data carousel on right (scrolls) */
+.profile-layout{
+  display:block;
+  padding-top:72px;
+}
+.profile-side{
+  position:fixed;
+  top:72px; left:0;
+  width:38%; min-width:360px;
+  height:calc(100vh - 72px);
+  padding:48px 4vw;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  isolation:isolate;
+  overflow:hidden;
+  background:transparent;
+}
+.boston-bg{display:none}
+.profile-side::before{display:none}
+.profile-side::after{display:none}
+@keyframes drift{
+  0%{transform:translate3d(0,0,0) rotate(0deg)}
+  50%{transform:translate3d(2%,1%,0) rotate(0.5deg)}
+  100%{transform:translate3d(-1%,2%,0) rotate(-0.4deg)}
+}
+.side-content{
+  display:flex; flex-direction:column;
+  gap:28px;
+  width:100%;
+  max-width:520px;
+  margin:0 auto;
+}
+.profile-main{
+  position:relative;
+  margin-left:max(38%, 360px);
+  min-height:calc(100vh - 72px);
+}
+
+.hero-meta{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+.party-pill{
+  font-size:11px; letter-spacing:.16em; font-weight:700; text-transform:uppercase;
+  padding:6px 12px; border-radius:999px;
+  border:1px solid var(--party-D); color:var(--party-D);
+  background:color-mix(in oklab, var(--party-D), transparent 88%);
+}
+.party-pill[data-p="R"]{border-color:var(--party-R); color:var(--party-R); background:color-mix(in oklab, var(--party-R), transparent 88%)}
+.party-pill[data-p="I"]{border-color:var(--party-I); color:var(--party-I); background:color-mix(in oklab, var(--party-I), transparent 88%)}
+.tier-tag{font-size:11px; letter-spacing:.20em; font-weight:700; color:var(--muted); text-transform:uppercase}
+.side-info h1{
+  font-size:clamp(44px, 5.4vw, 84px);
+  font-weight:900;
+  line-height:0.95;
+  letter-spacing:-0.04em;
+  color:var(--text-strong);
+  margin:14px 0 18px;
+}
+.side-info h1 .word{display:inline-block; opacity:0; transform:translateY(28px); animation:rise 0.85s cubic-bezier(0.22,1,0.36,1) forwards}
+.side-info h1 .word:nth-child(2){animation-delay:.08s}
+.side-info h1 .word:nth-child(3){animation-delay:.16s}
+.side-info h1 .word:nth-child(4){animation-delay:.24s}
+@keyframes rise{to{opacity:1; transform:none}}
+.side-info .district{
+  font-size:22px; font-weight:500; color:var(--muted); margin-bottom:30px;
+  display:flex; align-items:center; gap:12px;
+}
+.side-info .district::before{content:""; width:28px; height:1px; background:var(--accent)}
+.side-info .official{
+  display:inline-flex; align-items:center; gap:10px;
+  padding:12px 20px; border-radius:999px;
+  border:1px solid var(--border-glass);
+  color:var(--text-strong);
+  font-weight:700; font-size:13px; transition:all var(--transition);
+  background:var(--card-glass);
+  backdrop-filter:var(--glass-blur);
+  -webkit-backdrop-filter:var(--glass-blur);
+  align-self:flex-start;
+}
+.side-info .official:hover{border-color:var(--accent); color:var(--accent); transform:translateY(-1px)}
+.hero-photo{
+  position:relative; aspect-ratio:1/1; width:100%; max-width:340px;
+  opacity:0; animation:photoIn 1.1s 0.2s cubic-bezier(0.22,1,0.36,1) forwards;
+}
+@keyframes photoIn{from{opacity:0; transform:scale(0.95); filter:blur(20px)} to{opacity:1; transform:none; filter:blur(0)}}
+.hero-photo::before{
+  content:""; position:absolute; inset:-10%; border-radius:50%;
+  background:conic-gradient(from 220deg, var(--accent), transparent 30%, var(--party-D) 60%, transparent 90%);
+  filter:blur(36px); opacity:0.55; z-index:-1;
+  animation:rotate 18s linear infinite;
+}
+@keyframes rotate{to{transform:rotate(360deg)}}
+.hero-photo img{
+  width:100%; height:100%; border-radius:50%; object-fit:cover;
+  border:2px solid var(--border-strong); background:var(--card);
+  box-shadow:var(--shadow);
+}
+
+/* carousel */
+.carousel-wrap{position:relative; background:transparent}
+.carousel-nav{
+  position:sticky; top:72px; z-index:40;
+  background:transparent;
+  border-bottom:none;
+  padding:10px 5vw;
+  display:flex; gap:16px; align-items:center; flex-wrap:wrap;
+  transition:background var(--transition);
+}
+.carousel-tabs{
+  display:flex; gap:8px; flex:1; min-width:0;
+  overflow-x:auto;
+  scrollbar-width:none;
+  -ms-overflow-style:none;
+  padding:2px 24px 2px 2px;
+  scroll-behavior:smooth;
+  mask-image:linear-gradient(90deg, black 0%, black calc(100% - 32px), transparent 100%);
+  -webkit-mask-image:linear-gradient(90deg, black 0%, black calc(100% - 32px), transparent 100%);
+}
+.carousel-tabs::-webkit-scrollbar{display:none}
+.carousel-tabs button{
+  font-family:inherit; font-size:12px; font-weight:600;
+  padding:7px 14px; border-radius:999px;
+  border:1px solid var(--border-glass);
+  background:var(--card-glass);
+  backdrop-filter:var(--glass-blur);
+  -webkit-backdrop-filter:var(--glass-blur);
+  color:var(--muted);
+  cursor:pointer; transition:all var(--transition); white-space:nowrap;
+}
+.carousel-tabs button:hover{border-color:var(--accent); color:var(--text-strong)}
+.carousel-tabs button.active{
+  background:var(--accent); border-color:var(--accent); color:#0a1020;
+  box-shadow:0 0 0 0 color-mix(in oklab, var(--accent), transparent 30%);
+  animation:tabPulse 2.4s ease-in-out infinite;
+}
+[data-theme="light"] .carousel-tabs button.active{color:#fff}
+@keyframes tabPulse{
+  0%,100%{box-shadow:0 0 0 0 color-mix(in oklab, var(--accent), transparent 50%)}
+  50%   {box-shadow:0 0 0 6px color-mix(in oklab, var(--accent), transparent 90%)}
+}
+.carousel-arrows{display:flex; gap:8px; align-items:center; flex-shrink:0}
+.carousel-counter{font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; padding:0 8px; font-weight:600}
+.carousel-counter .sep{color:var(--muted-2); margin:0 2px}
+.carousel-arrow.floating{
+  position:fixed;
+  top:50%; transform:translateY(-50%);
+  width:52px; height:52px; border-radius:999px;
+  border:1px solid var(--border-glass);
+  background:var(--card-glass);
+  backdrop-filter:var(--glass-blur);
+  -webkit-backdrop-filter:var(--glass-blur);
+  color:var(--text); cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  transition:all var(--transition);
+  z-index:45;
+  box-shadow:var(--shadow);
+}
+.carousel-arrow.floating.prev{left:calc(max(38%, 360px) + 8px)}
+.carousel-arrow.floating.next{right:24px}
+.carousel-arrow.floating:hover:not(:disabled){border-color:var(--accent); color:var(--accent); transform:translateY(-50%) scale(1.06)}
+.carousel-arrow.floating:disabled{opacity:0.18; cursor:not-allowed}
+.carousel-arrow.floating svg{width:22px; height:22px}
+@media (max-width: 980px){
+  .carousel-arrow.floating{width:44px; height:44px}
+  .carousel-arrow.floating.prev{left:12px}    /* on mobile, side panel is stacked, prev goes back to edge */
+  .carousel-arrow.floating.next{right:12px}
+}
+.carousel-track{
+  position:relative;
+  width:100%;
+}
+.slide{
+  display:none;
+  width:100%;
+  min-height:calc(100vh - 120px);
+  background:transparent;
+  flex-direction:column;
+  justify-content:flex-start;
+  scroll-margin-top:120px;
+}
+.slide.alt{background:transparent}
+.slide.active{
+  display:flex;
+  animation:slideIn 0.5s cubic-bezier(0.22,1,0.36,1);
+}
+@keyframes slideIn{
+  from{opacity:0; transform:translateY(10px)}
+  to{opacity:1; transform:none}
+}
+.slide-inner{
+  padding:64px 80px 80px;
+  width:100%;
+  max-width:1100px;
+}
+.section-eyebrow{
+  font-size:12px; letter-spacing:.25em; font-weight:700;
+  color:var(--accent); text-transform:uppercase; margin-bottom:14px;
+}
+.section-title{
+  font-size:clamp(40px,4.6vw,68px); font-weight:900; letter-spacing:-0.035em;
+  color:var(--text-strong); margin-bottom:18px; line-height:1.02;
+}
+.section-sub{font-size:17px; color:var(--muted); max-width:720px; margin-bottom:48px; line-height:1.55}
+
+/* impact stats — glass cards matching the chart cards */
+.stats-grid{
+  display:grid; grid-template-columns:repeat(2, 1fr);
+  gap:16px;
+}
+.stat-card{
+  position:relative;
+  background:color-mix(in oklab, var(--card-glass), transparent 30%);
+  backdrop-filter:blur(18px) saturate(1.3);
+  -webkit-backdrop-filter:blur(18px) saturate(1.3);
+  border:1px solid var(--border-glass);
+  border-radius:20px;
+  padding:28px 26px;
+  transition:border-color var(--transition), transform var(--transition);
+  overflow:hidden;
+  min-width:0;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.07),
+    inset 0 -1px 0 rgba(0,0,0,0.18),
+    0 1px 0 rgba(255,255,255,0.04);
+}
+[data-theme="light"] .stat-card{
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.85),
+    inset 0 -1px 0 rgba(14,165,233,0.06),
+    0 6px 24px -8px rgba(3,105,161,0.08);
+}
+.stat-card::before{
+  content:""; position:absolute; left:0; top:0; bottom:0; width:3px;
+  background:var(--card-accent, var(--accent));
+}
+.stat-card::after{
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(380px circle at var(--mx,50%) var(--my,-100%), color-mix(in oklab, var(--card-accent, var(--accent)), transparent 82%), transparent 60%);
+  opacity:0; transition:opacity 0.3s ease;
+}
+.stat-card:hover{transform:translateY(-2px); border-color:color-mix(in oklab, var(--card-accent, var(--accent)), transparent 60%)}
+.stat-card:hover::after{opacity:1}
+.stat-card > *{position:relative; z-index:1}
+.stat-card .num{
+  font-family:'DM Mono',ui-monospace,monospace;
+  font-size:clamp(28px, 2.8vw, 44px); font-weight:500;
+  letter-spacing:-0.04em; color:var(--text-strong); line-height:1;
+  font-variant-numeric:tabular-nums;
+  display:block;
+  white-space:nowrap;
+}
+.stat-card .num .unit{font-size:0.5em; color:var(--muted); margin-left:6px}
+.stat-card .lbl{
+  font-size:13px; letter-spacing:.10em; text-transform:uppercase;
+  color:var(--muted); margin-top:14px; font-weight:600;
+}
+.stat-card .desc{font-size:13px; color:var(--muted-2); margin-top:8px}
+.stat-card .pct{
+  margin-top:18px; padding-top:14px;
+  border-top:1px solid var(--border);
+  display:flex; align-items:baseline; gap:8px;
+  flex-wrap:wrap;
+  font-variant-numeric:tabular-nums;
+}
+.stat-card .pct .pct-num{
+  font-family:'DM Mono',ui-monospace,monospace;
+  font-size:clamp(22px, 2.2vw, 32px);
+  font-weight:700;
+  color:var(--card-accent, var(--accent));
+  letter-spacing:-0.03em;
+  line-height:1;
+}
+.stat-card .pct .pct-lbl{
+  font-size:11px; letter-spacing:.10em; text-transform:uppercase;
+  color:var(--muted); font-weight:600;
+}
+.stat-card .pct.solo .pct-num{font-size:14px}
+.stat-card .pct:empty{display:none}
+
+/* district map */
+.map-wrap{
+  height:62vh; min-height:460px;
+  border-radius:20px; overflow:hidden;
+  border:1px solid var(--border-glass);
+  background:var(--card-glass);
+  backdrop-filter:var(--glass-blur);
+  -webkit-backdrop-filter:var(--glass-blur);
+  box-shadow:var(--shadow);
+  position:relative;
+}
+#map{width:100%; height:100%}
+.map-legend{
+  position:absolute; bottom:18px; left:18px; z-index:500;
+  background:var(--card-glass);
+  backdrop-filter:var(--glass-blur);
+  -webkit-backdrop-filter:var(--glass-blur);
+  border:1px solid var(--border-glass);
+  border-radius:12px; padding:12px 16px;
+  font-size:12px; color:var(--text-strong); font-weight:600;
+  display:flex; align-items:center; gap:10px;
+}
+.map-stat{
+  position:absolute; top:64px; right:18px; z-index:500;
+  background:var(--card-glass);
+  backdrop-filter:var(--glass-blur);
+  -webkit-backdrop-filter:var(--glass-blur);
+  border:1px solid var(--border-glass);
+  border-radius:14px;
+  padding:14px 18px;
+  min-width:180px;
+  text-align:right;
+  box-shadow:var(--shadow);
+}
+.map-stat .map-stat-num{
+  font-family:'DM Mono',ui-monospace,monospace;
+  font-size:42px; font-weight:700; line-height:1;
+  letter-spacing:-0.04em;
+  font-variant-numeric:tabular-nums;
+  transition:color 0.4s ease;
+}
+.map-stat .map-stat-lbl{
+  font-size:11px; letter-spacing:.12em; text-transform:uppercase;
+  color:var(--text); font-weight:700; margin-top:8px;
+}
+.map-stat .map-stat-sub{
+  font-size:11px;
+  color:var(--muted); font-weight:500; margin-top:4px;
+  font-variant-numeric:tabular-nums;
+}
+.map-controls{
+  position:absolute; bottom:18px; right:18px; z-index:600;
+  display:flex; flex-direction:column; gap:8px;
+  pointer-events:auto;
+}
+.map-ctl{
+  width:44px; height:44px; border-radius:12px;
+  border:1px solid var(--border-glass);
+  background:var(--card-glass);
+  backdrop-filter:var(--glass-blur);
+  -webkit-backdrop-filter:var(--glass-blur);
+  color:var(--text-strong);
+  cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  transition:all var(--transition);
+  box-shadow:var(--shadow);
+  padding:0;
+  touch-action:manipulation;       /* eliminate 300ms tap delay on touch */
+  -webkit-tap-highlight-color:transparent;
+}
+.map-ctl svg{width:16px; height:16px}
+.map-ctl:hover{border-color:var(--accent); color:var(--accent); transform:translateY(-1px)}
+.map-ctl:active{transform:translateY(0) scale(0.96)}
+.map-stage{position:relative; transition:all var(--transition)}
+.map-filter{
+  position:absolute; top:14px; left:14px; z-index:500;
+  display:flex; gap:6px; flex-wrap:wrap;
+  max-width:calc(100% - 220px);
+}
+.map-expand, .map-close{
+  position:absolute; top:14px; right:14px; z-index:500;
+  width:36px; height:36px; border-radius:10px;
+  border:1px solid var(--border-glass);
+  background:var(--card-glass);
+  backdrop-filter:var(--glass-blur);
+  -webkit-backdrop-filter:var(--glass-blur);
+  color:var(--text-strong); cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  transition:all var(--transition);
+  box-shadow:var(--shadow);
+  padding:0;
+}
+.map-expand svg, .map-close svg{width:16px; height:16px}
+.map-expand:hover{border-color:var(--accent); color:var(--accent); transform:scale(1.05)}
+.map-close{display:none}
+.map-close:hover{border-color:#ef4444; color:#ef4444; transform:scale(1.05)}
+.map-backdrop{
+  position:fixed; inset:0; z-index:9990;
+  background:color-mix(in oklab, var(--bg), transparent 25%);
+  backdrop-filter:blur(24px) saturate(1.2);
+  -webkit-backdrop-filter:blur(24px) saturate(1.2);
+  opacity:0; pointer-events:none;
+  transition:opacity 0.35s ease;
+}
+.map-backdrop.open{opacity:1; pointer-events:auto}
+.map-stage.popup-mode{
+  position:fixed;
+  top:72px; left:24px; right:24px; bottom:24px;
+  z-index:9999;
+  background:var(--bg2);
+  border:1px solid var(--border-glass);
+  border-radius:24px;
+  padding:24px 28px;
+  box-shadow:0 60px 120px -30px rgba(0,0,0,0.6);
+  display:flex; flex-direction:column;
+  animation:popupIn 0.45s cubic-bezier(0.22,1,0.36,1);
+}
+@keyframes popupIn{
+  from{opacity:0; transform:scale(0.96) translateY(20px)}
+  to{opacity:1; transform:none}
+}
+.map-stage.popup-mode .map-wrap{flex:1; height:auto !important; min-height:0}
+.map-stage.popup-mode .map-expand{display:none}
+.map-stage.popup-mode .map-close{display:flex}
+@media (max-width:980px){
+  .map-stage.popup-mode{top:72px; left:8px; right:8px; bottom:8px; padding:14px}
+}
+.map-filter-label{
+  font-size:11px; letter-spacing:.18em; text-transform:uppercase;
+  color:var(--muted); font-weight:700;
+  flex-shrink:0;
+}
+.map-filter{
+  display:flex; gap:6px; flex-wrap:wrap;
+  flex:1; min-width:0;
+}
+.map-filter .map-pill{
+  font-family:inherit; font-size:11px; font-weight:600;
+  padding:6px 12px; border-radius:999px;
+  border:1px solid var(--border-glass);
+  background:var(--card-glass);
+  backdrop-filter:var(--glass-blur);
+  -webkit-backdrop-filter:var(--glass-blur);
+  color:var(--text);
+  cursor:pointer; transition:all var(--transition); white-space:nowrap;
+  display:inline-flex; align-items:center; gap:6px;
+  letter-spacing:.02em;
+}
+.map-filter .map-pill .dot{width:8px; height:8px; border-radius:50%; flex-shrink:0; box-shadow:0 0 8px currentColor}
+.map-filter .map-pill:hover{color:var(--text-strong); border-color:var(--accent)}
+.map-filter .map-pill.active{
+  background:color-mix(in oklab, var(--accent), transparent 70%);
+  border-color:var(--accent); color:var(--text-strong);
+}
+.map-tooltip{
+  /* deck.gl injects an inline-styled tooltip */
+}
+#map canvas{cursor:grab !important}
+#map canvas:active{cursor:grabbing !important}
+.map-legend::before{content:""; width:14px; height:14px; border-radius:4px; background:var(--district-stroke)}
+
+/* charts grid */
+.charts-grid{
+  display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr));
+  gap:20px;
+}
+.chart-card{
+  background:color-mix(in oklab, var(--card-glass), transparent 30%);
+  backdrop-filter:blur(18px) saturate(1.3);
+  -webkit-backdrop-filter:blur(18px) saturate(1.3);
+  border:1px solid var(--border-glass);
+  border-radius:20px;
+  padding:36px;
+  position:relative;
+  overflow:hidden;
+  transition:border-color var(--transition), transform var(--transition), box-shadow var(--transition);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.07),
+    inset 0 -1px 0 rgba(0,0,0,0.18),
+    0 1px 0 rgba(255,255,255,0.04);
+}
+[data-theme="light"] .chart-card{
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.85),
+    inset 0 -1px 0 rgba(14,165,233,0.06),
+    0 6px 24px -8px rgba(3,105,161,0.08);
+}
+/* cursor spotlight — illuminates whichever side the mouse is on */
+.chart-card::before{
+  content:"";
+  position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(420px circle at var(--mx,50%) var(--my,-100%), color-mix(in oklab, var(--accent), transparent 78%), transparent 60%);
+  opacity:0; transition:opacity 0.3s ease;
+  z-index:0;
+}
+.chart-card:hover::before{opacity:1}
+.chart-card:hover{
+  border-color:color-mix(in oklab, var(--accent), transparent 55%);
+  transform:translateY(-2px);
+}
+.chart-card > *{position:relative; z-index:1}
+.chart-title{font-size:13px; letter-spacing:.12em; text-transform:uppercase; font-weight:700; color:var(--muted); margin-bottom:18px}
+.chart-headline{font-size:32px; font-weight:900; color:var(--text-strong); letter-spacing:-0.02em; margin-bottom:24px; line-height:1}
+.chart-headline .small{font-size:14px; color:var(--muted); font-weight:500; margin-left:6px}
+.donut-wrap{display:flex; align-items:center; gap:20px}
+.donut-svg{width:160px; height:160px; flex-shrink:0}
+.legend-row .name{flex:1; font-weight:500; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.legend-row .val{color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap; flex-shrink:0; font-size:12px}
+.legend-row{position:relative; cursor:default}
+.legend-row[data-tip]:hover::after{
+  content:attr(data-tip);
+  position:absolute; left:0; bottom:calc(100% + 6px);
+  z-index:50;
+  white-space:nowrap;
+  padding:7px 12px; border-radius:8px;
+  background:color-mix(in oklab, var(--text-strong), transparent 5%);
+  color:var(--bg);
+  font-size:12px; font-weight:600;
+  box-shadow:0 8px 24px rgba(0,0,0,0.25);
+  pointer-events:none;
+  animation:tipIn 0.18s ease forwards;
+}
+.legend-row[data-tip]:hover::before{
+  content:""; position:absolute; left:14px; bottom:calc(100% + 1px);
+  width:0; height:0;
+  border:5px solid transparent;
+  border-top-color:color-mix(in oklab, var(--text-strong), transparent 5%);
+  z-index:50; pointer-events:none;
+}
+@keyframes tipIn{from{opacity:0; transform:translateY(2px)} to{opacity:1; transform:none}}
+.donut-svg circle{transition:stroke-dashoffset 1.4s cubic-bezier(0.22,1,0.36,1)}
+.donut-center{font-size:28px; font-weight:900; fill:var(--text-strong)}
+.donut-center-sub{font-size:9px; letter-spacing:.16em; fill:var(--muted); font-weight:700}
+.legend{display:flex; flex-direction:column; gap:10px; flex:1; min-width:0; font-size:13px}
+.legend-row{display:flex; align-items:center; gap:8px; color:var(--text); min-width:0}
+.legend-dot{width:10px; height:10px; border-radius:3px; flex-shrink:0}
+.legend-row .name{flex:1; font-weight:500}
+.legend-row .val{color:var(--muted); font-variant-numeric:tabular-nums}
+
+.bar-list{display:flex; flex-direction:column; gap:18px}
+.bar-row{display:flex; flex-direction:column; gap:8px}
+.bar-row .meta{display:flex; justify-content:space-between; font-size:14px}
+.bar-row .meta .lbl{font-weight:600; color:var(--text)}
+.bar-row .meta .val{color:var(--muted); font-variant-numeric:tabular-nums}
+.bar-track{
+  height:10px; border-radius:999px; overflow:hidden;
+  background:rgba(148,163,184,0.18);
+  box-shadow:inset 0 0 0 1px rgba(148,163,184,0.10);
+}
+.hint-pill{
+  display:inline-block;
+  font-size:11px; padding:3px 10px; border-radius:999px;
+  background:color-mix(in oklab, var(--accent), transparent 80%);
+  color:var(--accent); font-weight:600; letter-spacing:.04em;
+  margin-left:8px;
+  vertical-align:middle;
+}
+[data-theme="light"] .bar-track{
+  background:rgba(14,165,233,0.12);
+  box-shadow:inset 0 0 0 1px rgba(14,165,233,0.18);
+}
+.bar-fill{height:100%; width:0; border-radius:999px; transition:width 1.2s cubic-bezier(0.22,1,0.36,1); box-shadow:0 0 12px var(--card-accent, transparent)}
+
+/* budgets / ECOP trend */
+.budgets-headline{
+  display:flex; align-items:baseline; gap:18px;
+  margin-bottom:32px; flex-wrap:wrap;
+}
+.budgets-headline .reports-bigno{
+  font-size:clamp(96px,12vw,160px); line-height:0.85;
+  display:inline-flex; align-items:baseline;
+}
+.budgets-bigno-suffix{
+  font-size:clamp(13px, 1.05vw, 16px); letter-spacing:.16em; text-transform:uppercase;
+  color:#ef4444; font-weight:700;
+}
+.budgets-grid{
+  display:grid; grid-template-columns:1fr 1.4fr;
+  gap:32px; align-items:center;
+  margin-bottom:32px;
+}
+.budgets-summary{display:flex; flex-direction:column; gap:14px}
+.budgets-about{color:var(--text); font-size:15px; line-height:1.65; margin:0}
+.budgets-about strong{color:var(--text-strong); font-weight:700}
+
+/* full-width banner under both columns */
+.budgets-banner{
+  display:flex; align-items:center; gap:24px;
+  padding:18px 24px;
+  border-left:3px solid #ef4444;
+  background:color-mix(in oklab, #ef4444, transparent 92%);
+  border-radius:0 12px 12px 0;
+  font-size:14px; line-height:1.5; color:var(--text);
+}
+.budgets-banner-tag{
+  font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+  font-weight:700; color:#ef4444;
+  flex-shrink:0; white-space:nowrap;
+  border-right:1px solid color-mix(in oklab, #ef4444, transparent 70%);
+  padding-right:24px;
+}
+.budgets-banner-text{flex:1}
+.budgets-banner-text strong{color:var(--text-strong); font-weight:700}
+
+.budgets-chart-wrap{
+  background:color-mix(in oklab, var(--card-glass), transparent 30%);
+  backdrop-filter:blur(18px) saturate(1.3);
+  -webkit-backdrop-filter:blur(18px) saturate(1.3);
+  border:1px solid var(--border-glass);
+  border-radius:20px;
+  padding:20px 16px 12px;
+  color:var(--text);
+}
+.budgets-svg{width:100%; height:auto; display:block}
+.budgets-caption{
+  font-size:11px; letter-spacing:.10em; text-transform:uppercase;
+  color:var(--muted); font-weight:600;
+  text-align:center; margin-top:6px;
+}
+@media (max-width:1100px){
+  .budgets-grid{grid-template-columns:1fr; gap:24px}
+  .budgets-banner{flex-direction:column; align-items:flex-start; gap:8px}
+  .budgets-banner-tag{border-right:none; padding-right:0}
+}
+
+/* reports + justice section */
+.reports-summary{
+  display:grid; grid-template-columns:1fr; gap:14px;
+  margin-bottom:48px;
+}
+.reports-bigno{margin-bottom:-8px}
+.reports-summary p{margin-top:0}
+.justice-layout{
+  display:grid; grid-template-columns:1fr auto;
+  gap:56px; align-items:center;
+}
+.justice-headline{display:flex; flex-direction:column; gap:18px}
+.justice-headline .reports-bigno{font-size:clamp(110px,16vw,220px)}
+.justice-headline p{color:var(--muted); font-size:15px; max-width:520px}
+.justice-donut{display:flex; flex-direction:column; align-items:center; gap:24px}
+.donut-lg{width:220px; height:220px; flex-shrink:0}
+.donut-lg circle{transition:stroke-dashoffset 1.4s cubic-bezier(0.22,1,0.36,1)}
+.donut-center-lg{font-size:36px; font-weight:900; fill:var(--text-strong)}
+.donut-center-sub-lg{font-size:10px; letter-spacing:.18em; fill:var(--muted); font-weight:700}
+.justice-legend{font-size:14px; max-width:280px}
+@media (max-width:1100px){
+  .justice-layout{grid-template-columns:1fr}
+  .justice-donut{flex-direction:row; flex-wrap:wrap}
+}
+.reports-bigno{
+  font-family:'DM Mono',monospace;
+  font-size:clamp(96px,14vw,200px); font-weight:300;
+  line-height:0.85; color:var(--r-1); letter-spacing:-0.05em;
+  font-variant-numeric:tabular-nums;
+}
+[data-theme="dark"] .reports-bigno{
+  text-shadow:0 0 24px color-mix(in oklab, var(--r-1), transparent 70%);
+}
+.reports-summary p{color:var(--muted); font-size:16px; max-width:480px}
+
+/* savings */
+.savings-card{
+  position:relative;
+  background:color-mix(in oklab, var(--card-glass), transparent 20%);
+  backdrop-filter:blur(24px) saturate(1.4);
+  -webkit-backdrop-filter:blur(24px) saturate(1.4);
+  border:1px solid var(--border-glass);
+  border-radius:28px;
+  padding:60px 56px 48px;
+  overflow:hidden;
+  isolation:isolate;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.08),
+    inset 0 -2px 12px -4px color-mix(in oklab, var(--accent), transparent 80%),
+    0 30px 80px -30px color-mix(in oklab, var(--accent), transparent 60%);
+}
+[data-theme="light"] .savings-card{
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.95),
+    inset 0 -2px 12px -4px rgba(14,165,233,0.10),
+    0 40px 80px -30px rgba(3,105,161,0.18);
+}
+/* animated conic edge — subtle iridescent shimmer along the border */
+.savings-card::before{
+  content:"";
+  position:absolute; inset:-1px; z-index:-1;
+  border-radius:inherit;
+  background:conic-gradient(from var(--ang,0deg),
+    transparent 0%,
+    color-mix(in oklab, var(--accent), transparent 65%) 25%,
+    transparent 50%,
+    color-mix(in oklab, var(--party-I), transparent 65%) 75%,
+    transparent 100%);
+  animation:savingsConic 14s linear infinite;
+  filter:blur(8px);
+  opacity:0.55;
+}
+@property --ang{syntax:'<angle>'; inherits:false; initial-value:0deg}
+@keyframes savingsConic{to{--ang:360deg}}
+/* fallback for browsers w/o @property: still animates via class */
+.savings-card::after{
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(700px circle at var(--mx,50%) var(--my,-30%), color-mix(in oklab, var(--accent), transparent 80%), transparent 60%);
+  opacity:0; transition:opacity 0.4s ease;
+  z-index:0;
+}
+.savings-card:hover::after{opacity:1}
+.savings-card > *{position:relative; z-index:1}
+.savings-headline{
+  margin-bottom:8px; line-height:1.1;
+  display:flex; flex-direction:column; gap:8px;
+}
+.savings-headline .lbl{
+  font-size:12px; letter-spacing:.20em; text-transform:uppercase;
+  color:var(--muted); font-weight:600;
+}
+.savings-headline .amt{
+  font-family:'DM Mono',monospace;
+  font-size:clamp(48px,7vw,96px); font-weight:300;
+  letter-spacing:-0.05em; line-height:0.9;
+  color:var(--text-strong);
+  font-variant-numeric:tabular-nums;
+  display:block;
+  white-space:nowrap;
+}
+.savings-sub{font-size:14px; color:var(--muted-2); margin-bottom:36px; letter-spacing:.04em}
+.savings-bars{display:flex; flex-direction:column; gap:20px}
+.savings-bar{display:flex; align-items:center; gap:20px}
+.savings-bar .lbl{width:170px; font-weight:700; font-size:14px; color:var(--text)}
+.savings-bar .lbl .small{display:block; font-weight:500; color:var(--muted); font-size:12px; margin-top:2px}
+.savings-bar .track{flex:1; height:36px; background:var(--card-2); border-radius:8px; overflow:hidden; position:relative}
+.savings-bar .fill{height:100%; display:flex; align-items:center; padding:0 14px; color:#fff; font-weight:700; font-size:14px; font-variant-numeric:tabular-nums; width:0; transition:width 1.6s cubic-bezier(0.22,1,0.36,1)}
+.savings-bar.nh .fill{background:linear-gradient(90deg, #ef4444, #f97316)}
+.savings-bar.hc .fill{background:linear-gradient(90deg, #34d399, #22d3ee)}
+
+/* empty / footer */
+.empty{
+  text-align:center; padding:60px; color:var(--muted);
+  background:var(--card); border:1px dashed var(--border-strong); border-radius:18px;
+}
+footer{
+  padding:48px 8vw; border-top:1px solid var(--border);
+  display:flex; justify-content:space-between; align-items:center;
+  font-size:13px; color:var(--muted); flex-wrap:wrap; gap:16px;
+}
+footer .brand{color:var(--text-strong)}
+
+/* responsive */
+@media (max-width: 980px){
+  .profile-layout{display:block}
+  .profile-side{position:static; width:100%; height:auto; min-height:auto; padding:32px 6vw; border-right:none; border-bottom:1px solid var(--border)}
+  .profile-main{margin-left:0}
+  .side-content{flex-direction:row; align-items:center; max-width:100%; gap:24px}
+  .hero-photo{max-width:160px; flex-shrink:0}
+  .side-info h1{font-size:clamp(28px, 6vw, 44px)}
+  .side-info .district{font-size:16px}
+  .topbar{padding:14px 20px}
+  .slide-inner{padding:96px 24px 64px; max-width:none}
+  .carousel-nav{padding:14px 6vw}
+  .reports-summary{grid-template-columns:1fr; gap:24px}
+  .savings-bar{flex-direction:column; align-items:stretch}
+  .savings-bar .lbl{width:auto}
+  .carousel-tabs{order:2; width:100%}
+  .carousel-arrows{order:1; margin-left:auto}
+}
+@media (max-width: 600px){
+  .side-content{flex-direction:column; align-items:flex-start}
+}
+
+</style>
+</head>
+<body>
+  <div class="page-bg" aria-hidden="true">
+    <div class="page-bg-img"></div>
+    <div class="page-bg-tint"></div>
+  </div>
+  <header class="topbar">
+    <a class="brand" href="index.html" aria-label="Central Boston Elder Services">
+      <img src="https://raw.githubusercontent.com/eponceCBES/dashboard_animations/3c0386a7b35c6e5cb0ad6d39a3cdd396b410c7e2/CBES%20Logo.png" alt="Central Boston Elder Services" />
+    </a>
+    <div class="topbar-right">
+      <button class="theme-btn" id="themeBtn" aria-label="Toggle theme">
+        <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+        <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="map-backdrop" id="mapBackdrop" aria-hidden="true"></div>
+  <button class="carousel-arrow floating prev" aria-label="Previous section">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 18l-6-6 6-6"/></svg>
+  </button>
+  <button class="carousel-arrow floating next" aria-label="Next section">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 18l6-6-6-6"/></svg>
+  </button>
+
+  <div class="profile-layout">
+    <aside class="profile-side">
+      <div class="boston-bg" aria-hidden="true"></div>
+      <div class="side-content">
+        <div class="hero-photo"><img id="heroPhoto" alt="" /></div>
+        <div class="side-info">
+          <div class="hero-meta">
+            <span class="party-pill" id="partyPill"></span>
+            <span class="tier-tag" id="tierTag"></span>
+          </div>
+          <h1 id="heroName"></h1>
+          <div class="district" id="heroDist"></div>
+          <a class="official" id="officialLink" target="_blank" rel="noopener">
+            Official Website
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 17L17 7M9 7h8v8"/></svg>
+          </a>
+        </div>
+      </div>
+    </aside>
+
+    <main class="profile-main">
+      <div class="carousel-wrap">
+    <nav class="carousel-nav">
+      <div class="carousel-tabs">
+        <button data-jump="impact"   class="active">Impact</button>
+        <button data-jump="savings">Cost Savings</button>
+        <button data-jump="budgets">Budgets</button>
+        <button data-jump="district">District</button>
+        <button data-jump="people">Who We Serve</button>
+        <button data-jump="reports">Abuse Reports</button>
+        <button data-jump="medical">Health</button>
+        <button data-jump="justice">Justice Impact</button>
+      </div>
+      <span class="carousel-counter"><span id="carCur">1</span><span class="sep"> / </span><span id="carTotal">8</span></span>
+    </nav>
+
+    <div class="carousel-track">
+      <section class="slide" id="impact">
+        <div class="slide-inner">
+          <div class="section-eyebrow">Impact in this District</div>
+          <h2 class="section-title">Real numbers, real people.</h2>
+          <div class="stats-grid">
+            <div class="stat-card" style="--card-accent:#7dd3fc"><div class="num" data-key="total">0</div><div class="lbl">Consumers Served</div><div class="desc">individuals enrolled in CBES services</div><div class="pct" data-pct-key="total"></div></div>
+            <div class="stat-card" style="--card-accent:#a78bfa"><div class="num" data-key="lives_touched">0</div><div class="lbl">Lives Touched</div><div class="desc">consumers and their caregivers</div><div class="pct" data-pct-key="lives_touched"></div></div>
+            <div class="stat-card" style="--card-accent:#34d399"><div class="num" data-key="total_meals">0</div><div class="lbl">Meals Delivered</div><div class="desc">2025 to date, home-delivered &amp; congregate</div><div class="pct" data-pct-key="total_meals"></div></div>
+            <div class="stat-card" style="--card-accent:#f59e0b"><div class="num" data-key="total_care_hours">0</div><div class="lbl">Care Hours</div><div class="desc">2025 to date, home-care services</div><div class="pct" data-pct-key="total_care_hours"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide alt" id="savings">
+        <div class="slide-inner">
+          <div class="section-eyebrow">Cost Savings</div>
+          <h2 class="section-title">Home care saves money.</h2>
+          <div class="savings-card" id="savingsCard"></div>
+        </div>
+      </section>
+
+      <section class="slide" id="budgets">
+        <div class="slide-inner">
+          <div class="section-eyebrow">Budget Cuts</div>
+          <h2 class="section-title">ECOP enrollment is shrinking.</h2>
+          <div id="budgetsBlock"></div>
+        </div>
+      </section>
+
+      <section class="slide" id="district">
+        <div class="slide-inner">
+          <div class="section-eyebrow">The District</div>
+          <h2 class="section-title" id="districtTitle"></h2>
+          <div class="map-stage" id="mapStage">
+            <div class="map-wrap">
+              <div id="map"></div>
+              <div class="map-filter" id="mapFilter"></div>
+              <div class="map-legend" id="mapLegend"></div>
+              <div class="map-stat" id="mapStat"></div>
+              <button class="map-expand" id="mapExpand" aria-label="Expand map">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 14v6h6M20 10V4h-6M4 20l7-7M20 4l-7 7"/></svg>
+              </button>
+              <button class="map-close" id="mapClose" aria-label="Close">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg>
+              </button>
+            <div class="map-controls" id="mapControls">
+              <button class="map-ctl" data-act="zoomIn" aria-label="Zoom in">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+              </button>
+              <button class="map-ctl" data-act="zoomOut" aria-label="Zoom out">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14"/></svg>
+              </button>
+              <button class="map-ctl" data-act="rotateCW" aria-label="Rotate right">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>
+              </button>
+              <button class="map-ctl" data-act="rotateCCW" aria-label="Rotate left">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+              </button>
+              <button class="map-ctl" data-act="reset" aria-label="Reset view">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>
+              </button>
+            </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide alt" id="people">
+        <div class="slide-inner">
+          <div class="section-eyebrow">Who We Serve</div>
+          <h2 class="section-title">A portrait of your district.</h2>
+          <div class="charts-grid" id="chartsGrid"></div>
+        </div>
+      </section>
+
+      <section class="slide" id="reports">
+        <div class="slide-inner">
+          <div class="section-eyebrow">Protective Services</div>
+          <h2 class="section-title">Elder abuse &amp; exploitation.</h2>
+          <div id="reportsBlock"></div>
+        </div>
+      </section>
+
+      <section class="slide alt" id="medical">
+        <div class="slide-inner">
+          <div class="section-eyebrow">Health</div>
+          <h2 class="section-title">Health conditions.</h2>
+          <div id="medicalBlock"></div>
+        </div>
+      </section>
+
+      <section class="slide" id="justice">
+        <div class="slide-inner">
+          <div class="section-eyebrow">Justice-Impacted</div>
+          <h2 class="section-title">Reentry &amp; record barriers.</h2>
+          <div id="justiceBlock"></div>
+        </div>
+      </section>
+    </div>
+      </div>
+    </main>
+  </div>
+
+  <footer>
+    <div class="brand">Central Boston <span style="color:var(--accent)">Elder Services</span></div>
+    <div>Generated 2026-05-05 • Suffolk County, MA</div>
+  </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/deck.gl@8.9.36/dist.min.js"></script>
+  <script>
+  const DATA = {"name": "Russell E. Holmes", "title": "State Representative", "tier": "state_rep", "scope": "district", "dist": "6th Suffolk", "party": "D", "url": "https://malegislature.gov/Legislators/Profile/REH1", "photo": "https://en.wikipedia.org/wiki/Special:FilePath/Russell_Holmes_54399039914_1.jpg", "total": 684, "lives_touched": 828, "total_meals": 31608, "total_care_hours": 46354, "gender": {"F": {"n": 448, "pct": 65.5}, "M": {"n": 233, "pct": 34.1}}, "ethnicity": {"Black/African American": {"n": 320, "pct": 64.9}, "Hispanic": {"n": 115, "pct": 23.3}, "Non-Minority (White, non-Hispanic)": {"n": 26, "pct": 5.3}, "Other": {"n": 13, "pct": 2.6}, "Asian": {"n": 8, "pct": 1.6}, "Missing": {"n": 5, "pct": 1.0}, "Native Hawaiian/Other Pacific Islander": {"n": 4, "pct": 0.8}}, "age": {"65\u201374": {"n": 320, "pct": 46.8}, "75\u201384": {"n": 210, "pct": 30.7}, "85+": {"n": 89, "pct": 13.0}, "Under 65": {"n": 65, "pct": 9.5}}, "masshealth": {"MassHealth": {"n": 483, "pct": 70.6}, "No MassHealth": {"n": 201, "pct": 29.4}}, "income": {"Higher Income": {"n": 502, "pct": 73.4}, "Low Income": {"n": 182, "pct": 26.6}}, "r_total": 296, "r_allegation": {"Self-Neglect": {"n": 135, "pct": 46.1}, "Neglect": {"n": 76, "pct": 25.9}, "Emotional Abuse": {"n": 41, "pct": 14.0}, "Exploitation": {"n": 23, "pct": 7.8}, "Physical Abuse": {"n": 17, "pct": 5.8}}, "conditions": {"_assessed": 203, "items": {"Social Isolation": {"n": 197, "pct": 97.0}, "Heart & Circulation": {"n": 168, "pct": 82.8}, "Diabetes": {"n": 102, "pct": 50.2}, "Mental Health": {"n": 69, "pct": 34.0}, "Alzheimer's & Related Dementias": {"n": 57, "pct": 28.1}, "Obstructive Lung": {"n": 52, "pct": 25.6}}}, "justice": {"total": 100, "categories": {"CORI": {"n": 86, "pct": 86.0}, "Incarceration": {"n": 12, "pct": 12.0}, "Other": {"n": 2, "pct": 2.0}}}, "hex_bins": [{"lat": 42.29103105882353, "lon": -71.09064988235293, "total": 8, "j": 0, "c": {"Alzheimer's & Related Dementias": 2, "Diabetes": 2, "Heart & Circulation": 6, "Mental Health": 2, "Obstructive Lung": 2, "Social Isolation": 6}}, {"lat": 42.29926729411764, "lon": -71.0798894117647, "total": 23, "j": 0, "c": {"Alzheimer's & Related Dementias": 2, "Diabetes": 3, "Heart & Circulation": 6, "Mental Health": 3, "Obstructive Lung": 0, "Social Isolation": 6}}, {"lat": 42.28853788235294, "lon": -71.08021976470587, "total": 17, "j": 0, "c": {"Alzheimer's & Related Dementias": 0, "Diabetes": 3, "Heart & Circulation": 4, "Mental Health": 1, "Obstructive Lung": 2, "Social Isolation": 4}}, {"lat": 42.29735858823529, "lon": -71.08650211764706, "total": 36, "j": 0, "c": {"Alzheimer's & Related Dementias": 5, "Diabetes": 8, "Heart & Circulation": 12, "Mental Health": 6, "Obstructive Lung": 6, "Social Isolation": 14}}, {"lat": 42.28508752941176, "lon": -71.09098023529411, "total": 9, "j": 0, "c": {"Alzheimer's & Related Dementias": 2, "Diabetes": 2, "Heart & Circulation": 2, "Mental Health": 1, "Obstructive Lung": 0, "Social Isolation": 2}}, {"lat": 42.29338870588235, "lon": -71.09542447058823, "total": 30, "j": 0, "c": {"Alzheimer's & Related Dementias": 1, "Diabetes": 5, "Heart & Circulation": 8, "Mental Health": 6, "Obstructive Lung": 1, "Social Isolation": 13}}, {"lat": 42.29941976470588, "lon": -71.08234870588234, "total": 7, "j": 0, "c": {"Alzheimer's & Related Dementias": 0, "Diabetes": 1, "Heart & Circulation": 2, "Mental Health": 1, "Obstructive Lung": 0, "Social Isolation": 2}}, {"lat": 42.2976974117647, "lon": -71.0885548235294, "total": 23, "j": 0, "c": {"Alzheimer's & Related Dementias": 1, "Diabetes": 4, "Heart & Circulation": 7, "Mental Health": 2, "Obstructive Lung": 3, "Social Isolation": 7}}, {"lat": 42.28759764705882, "lon": -71.09218588235294, "total": 5, "j": 0, "c": {"Alzheimer's & Related Dementias": 0, "Diabetes": 0, "Heart & Circulation": 0, "Mental Health": 0, "Obstructive Lung": 0, "Social Isolation": 0}}, {"lat": 42.29540752941176, "lon": -71.08151576470588, "total": 15, "j": 0, "c": {"Alzheimer's & Related Dementias": 2, "Diabetes": 6, "Heart & Circulation": 7, "Mental Health": 2, "Obstructive Lung": 1, "Social Isolation": 7}}, {"lat": 42.29438258823529, "lon": -71.08844470588235, "total": 29, "j": 0, "c": {"Alzheimer's & Related Dementias": 0, "Diabetes": 5, "Heart & Circulation": 5, "Mental Health": 3, "Obstructive Lung": 1, "Social Isolation": 5}}, {"lat": 42.28978588235294, "lon": -71.08244188235294, "total": 46, "j": 0, "c": {"Alzheimer's & Related Dementias": 0, "Diabetes": 5, "Heart & Circulation": 4, "Mental Health": 3, "Obstructive Lung": 2, "Social Isolation": 9}}, {"lat": 42.286400470588234, "lon": -71.08361929411764, "total": 11, "j": 0, "c": {"Alzheimer's & Related Dementias": 2, "Diabetes": 2, "Heart & Circulation": 3, "Mental Health": 2, "Obstructive Lung": 0, "Social Isolation": 3}}, {"lat": 42.284952, "lon": -71.08874117647058, "total": 15, "j": 0, "c": {"Alzheimer's & Related Dementias": 1, "Diabetes": 2, "Heart & Circulation": 6, "Mental Health": 2, "Obstructive Lung": 3, "Social Isolation": 7}}, {"lat": 42.29245694117647, "lon": -71.08692847058823, "total": 22, "j": 0, "c": {"Alzheimer's & Related Dementias": 0, "Diabetes": 4, "Heart & Circulation": 5, "Mental Health": 0, "Obstructive Lung": 2, "Social Isolation": 6}}, {"lat": 42.2883854117647, "lon": -71.09001458823528, "total": 17, "j": 0, "c": {"Alzheimer's & Related Dementias": 5, "Diabetes": 4, "Heart & Circulation": 8, "Mental Health": 4, "Obstructive Lung": 4, "Social Isolation": 9}}, {"lat": 42.28357694117646, "lon": -71.08642588235294, "total": 10, "j": 0, "c": {"Alzheimer's & Related Dementias": 5, "Diabetes": 6, "Heart & Circulation": 8, "Mental Health": 5, "Obstructive Lung": 2, "Social Isolation": 9}}, {"lat": 42.29303294117647, "lon": -71.09261788235294, "total": 8, "j": 0, "c": {"Alzheimer's & Related Dementias": 1, "Diabetes": 2, "Heart & Circulation": 4, "Mental Health": 1, "Obstructive Lung": 0, "Social Isolation": 4}}, {"lat": 42.29730776470588, "lon": -71.08353458823528, "total": 22, "j": 0, "c": {"Alzheimer's & Related Dementias": 3, "Diabetes": 5, "Heart & Circulation": 7, "Mental Health": 2, "Obstructive Lung": 1, "Social Isolation": 9}}, {"lat": 42.28990447058823, "lon": -71.08786870588234, "total": 18, "j": 0, "c": {"Alzheimer's & Related Dementias": 0, "Diabetes": 1, "Heart & Circulation": 4, "Mental Health": 1, "Obstructive Lung": 3, "Social Isolation": 5}}, {"lat": 42.28729270588235, "lon": -71.08830070588235, "total": 19, "j": 0, "c": {"Alzheimer's & Related Dementias": 2, "Diabetes": 3, "Heart & Circulation": 5, "Mental Health": 2, "Obstructive Lung": 3, "Social Isolation": 8}}, {"lat": 42.29775670588235, "lon": -71.08957411764705, "total": 16, "j": 0, "c": {"Alzheimer's & Related Dementias": 0, "Diabetes": 1, "Heart & Circulation": 1, "Mental Health": 2, "Obstructive Lung": 1, "Social Isolation": 2}}, {"lat": 42.292956705882354, "lon": -71.09092941176469, "total": 10, "j": 0, "c": {"Alzheimer's & Related Dementias": 1, "Diabetes": 1, "Heart & Circulation": 1, "Mental Health": 0, "Obstructive Lung": 1, "Social Isolation": 1}}, {"lat": 42.30277694117647, "lon": -71.08343294117647, "total": 15, "j": 0, "c": {"Alzheimer's & Related Dementias": 4, "Diabetes": 3, "Heart & Circulation": 10, "Mental Health": 2, "Obstructive Lung": 1, "Social Isolation": 9}}, {"lat": 42.29420470588235, "lon": -71.08970117647057, "total": 32, "j": 0, "c": {"Alzheimer's & Related Dementias": 1, "Diabetes": 2, "Heart & Circulation": 4, "Mental Health": 2, "Obstructive Lung": 2, "Social Isolation": 4}}, {"lat": 42.30212470588235, "lon": -71.08001647058823, "total": 10, "j": 0, "c": {"Alzheimer's & Related Dementias": 2, "Diabetes": 2, "Heart & Circulation": 4, "Mental Health": 4, "Obstructive Lung": 3, "Social Isolation": 3}}, {"lat": 42.287131764705876, "lon": -71.08236564705881, "total": 9, "j": 0, "c": {"Alzheimer's & Related Dementias": 2, "Diabetes": 1, "Heart & Circulation": 5, "Mental Health": 1, "Obstructive Lung": 1, "Social Isolation": 5}}, {"lat": 42.29388, "lon": -71.07978776470588, "total": 10, "j": 0, "c": {"Alzheimer's & Related Dementias": 0, "Diabetes": 0, "Heart & Circulation": 0, "Mental Health": 0, "Obstructive Lung": 0, "Social Isolation": 0}}, {"lat": 42.28579905882352, "lon": -71.085528, "total": 13, "j": 0, "c": {"Alzheimer's & Related Dementias": 1, "Diabetes": 1, "Heart & Circulation": 2, "Mental Health": 1, "Obstructive Lung": 1, "Social Isolation": 4}}, {"lat": 42.28951482352941, "lon": -71.08474870588235, "total": 20, "j": 0, "c": {"Alzheimer's & Related Dementias": 0, "Diabetes": 1, "Heart & Circulation": 1, "Mental Health": 1, "Obstructive Lung": 0, "Social Isolation": 1}}, {"lat": 42.2995214117647, "lon": -71.08644282352941, "total": 15, "j": 0, "c": {"Alzheimer's & Related Dementias": 0, "Diabetes": 2, "Heart & Circulation": 4, "Mental Health": 0, "Obstructive Lung": 2, "Social Isolation": 5}}, {"lat": 42.2931345882353, "lon": -71.07781976470586, "total": 17, "j": 0, "c": {"Alzheimer's & Related Dementias": 1, "Diabetes": 4, "Heart & Circulation": 5, "Mental Health": 1, "Obstructive Lung": 2, "Social Isolation": 6}}, {"lat": 42.29484847058823, "lon": -71.08333976470587, "total": 29, "j": 0, "c": {"Alzheimer's & Related Dementias": 2, "Diabetes": 4, "Heart & Circulation": 8, "Mental Health": 5, "Obstructive Lung": 2, "Social Isolation": 10}}, {"lat": 42.29051435294117, "lon": -71.09301599999999, "total": 8, "j": 0, "c": {"Alzheimer's & Related Dementias": 0, "Diabetes": 1, "Heart & Circulation": 1, "Mental Health": 1, "Obstructive Lung": 0, "Social Isolation": 1}}, {"lat": 42.29842588235294, "lon": -71.0797454117647, "total": 9, "j": 0, "c": {"Alzheimer's & Related Dementias": 1, "Diabetes": 0, "Heart & Circulation": 3, "Mental Health": 0, "Obstructive Lung": 0, "Social Isolation": 3}}, {"lat": 42.28556188235294, "lon": -71.09380376470588, "total": 7, "j": 0, "c": {"Alzheimer's & Related Dementias": 0, "Diabetes": 2, "Heart & Circulation": 3, "Mental Health": 0, "Obstructive Lung": 0, "Social Isolation": 3}}, {"lat": 42.291319058823525, "lon": -71.07887011764704, "total": 7, "j": 0, "c": {"Alzheimer's & Related Dementias": 1, "Diabetes": 1, "Heart & Circulation": 0, "Mental Health": 0, "Obstructive Lung": 1, "Social Isolation": 1}}, {"lat": 42.296152941176466, "lon": -71.08642588235294, "total": 9, "j": 0, "c": {"Alzheimer's & Related Dementias": 2, "Diabetes": 1, "Heart & Circulation": 2, "Mental Health": 0, "Obstructive Lung": 0, "Social Isolation": 2}}, {"lat": 42.287809411764705, "lon": -71.08531623529412, "total": 12, "j": 0, "c": {"Alzheimer's & Related Dementias": 1, "Diabetes": 2, "Heart & Circulation": 2, "Mental Health": 0, "Obstructive Lung": 0, "Social Isolation": 2}}], "condition_keys": ["Alzheimer's & Related Dementias", "Diabetes", "Heart & Circulation", "Mental Health", "Obstructive Lung", "Social Isolation"], "ecop_trend": {"months": ["Jan 2023", "Feb 2023", "Mar 2023", "Apr 2023", "May 2023", "Jun 2023", "Jul 2023", "Aug 2023", "Sep 2023", "Oct 2023", "Nov 2023", "Dec 2023", "Jan 2024", "Feb 2024", "Mar 2024", "Apr 2024", "May 2024", "Jun 2024", "Jul 2024", "Aug 2024", "Sep 2024", "Oct 2024", "Nov 2024", "Dec 2024", "Jan 2025", "Feb 2025", "Mar 2025", "Apr 2025", "May 2025", "Jun 2025", "Jul 2025", "Aug 2025", "Sep 2025", "Oct 2025", "Nov 2025", "Dec 2025", "Jan 2026", "Feb 2026", "Mar 2026", "Apr 2026", "May 2026"], "active": [325, 326, 322, 323, 328, 323, 322, 329, 347, 340, 347, 346, 353, 365, 369, 375, 379, 382, 368, 372, 379, 385, 383, 389, 379, 369, 345, 319, 258, 237, 236, 226, 219, 200, 198, 195, 196, 191, 198, 202, 198]}, "ecop_summary": {"current": 198, "peak": 389, "drop_pct": 49, "peak_month": "December 2024", "current_month": "May 2026"}, "cbes_total": 9222, "cbes_lives_touched": 11447, "cbes_total_meals": 701182, "cbes_total_care_hours": 1462398, "geometry": {"type": "Polygon", "coordinates": [[[-71.06622759018083, 42.30033466204818], [-71.07208959133524, 42.29873866089395], [-71.07292759148673, 42.29958766153835], [-71.07364159236126, 42.29937966163414], [-71.07630959353679, 42.30108166125911], [-71.07748959338977, 42.302020661727965], [-71.07853459400728, 42.30339666195779], [-71.07952659447821, 42.302926661770556], [-71.08069059512385, 42.30390066206167], [-71.0795615945394, 42.30463066206415], [-71.08056359433695, 42.30544866236472], [-71.08319159544976, 42.303684662063596], [-71.08438959639659, 42.303533661883854], [-71.08223659446092, 42.30170866116797], [-71.08371659595883, 42.300924660910844], [-71.08572759607667, 42.301961661186425], [-71.08699259583733, 42.29815066035312], [-71.09143759806605, 42.296873660301536], [-71.09454259885223, 42.2930296596145], [-71.10168360147047, 42.29317365961924], [-71.10566660143937, 42.28975365829813], [-71.10708960235209, 42.289242658583156], [-71.11056360285454, 42.28695865765066], [-71.11174960389627, 42.28823165808778], [-71.11398360507297, 42.289488658016985], [-71.11448460534253, 42.291196658296855], [-71.11390060496281, 42.29249065834964], [-71.11443760453453, 42.29305465897917], [-71.11547160596847, 42.29235665894919], [-71.11680460579052, 42.29234965834484], [-71.11704060563294, 42.291159658196115], [-71.11917160669492, 42.29121365855115], [-71.11971260591626, 42.280296656440946], [-71.1217766058793, 42.27068465436216], [-71.12060760637955, 42.27029265393867], [-71.11839160543961, 42.266851653391804], [-71.11788060459476, 42.2640326532578], [-71.11082860202015, 42.26607365395699], [-71.11164960310757, 42.26749265410587], [-71.11015960282262, 42.27070965500876], [-71.11219360372819, 42.27197165497944], [-71.11037460288868, 42.27507365540607], [-71.10919160219083, 42.2743716556143], [-71.10734560203188, 42.27890765663249], [-71.10595960197884, 42.28021565685431], [-71.10410860061347, 42.28117365719592], [-71.10051060031522, 42.28184865711816], [-71.09963260009074, 42.28234465713565], [-71.09806559900846, 42.28143165732135], [-71.09539659837193, 42.27863065653705], [-71.09357659680052, 42.27725665625914], [-71.09296859783016, 42.280029657424116], [-71.08993959678435, 42.27859165675872], [-71.0884545961638, 42.28010465732905], [-71.08692659518772, 42.27935265723678], [-71.08381859453348, 42.283246658296115], [-71.08114759356583, 42.28426365813681], [-71.08017559379314, 42.28246865800271], [-71.07625759165742, 42.28316865822715], [-71.07708559271572, 42.284433658655175], [-71.07819859240915, 42.2877216586047], [-71.07781359332223, 42.28799865950197], [-71.07305959131602, 42.289279659216874], [-71.0719965909473, 42.29022565956221], [-71.07160259050477, 42.29022665961589], [-71.07116859097893, 42.287973658928216], [-71.06701058956882, 42.28907765983154], [-71.06964858993423, 42.28996065965728], [-71.06721858903455, 42.290765659976614], [-71.0675785899958, 42.2914346597563], [-71.06459058885866, 42.292355660492895], [-71.06520358866656, 42.29421866069071], [-71.06306958862733, 42.2947116606455], [-71.06314258796735, 42.295623661283905], [-71.06247158858005, 42.29581766110077], [-71.06262358847452, 42.29658366086041], [-71.06451258900826, 42.29607966094741], [-71.06510358873831, 42.29736966138052], [-71.0664135898678, 42.29703066110181], [-71.06553858982043, 42.29832166149821], [-71.0643205886375, 42.29921366187648], [-71.06622759018083, 42.30033466204818]]]}};
+  const NH_HOURLY = 72.12, HC_HOURLY = 28.0;
+
+  // ---- theme ----
+  const root = document.documentElement;
+  const stored = localStorage.getItem('cbes_theme');
+  if (stored) root.setAttribute('data-theme', stored);
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    const cur = root.getAttribute('data-theme');
+    const nxt = cur === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', nxt);
+    localStorage.setItem('cbes_theme', nxt);
+    refreshMapTiles();
+  });
+
+  // ---- hero fill ----
+  document.title = DATA.name + ' — ' + DATA.title + ' — CBES';
+  const partyMap = {D:'Democrat', R:'Republican', I:'Independent'};
+  const pill = document.getElementById('partyPill');
+  pill.textContent = partyMap[DATA.party] || DATA.party || '';
+  pill.setAttribute('data-p', DATA.party || '');
+  document.getElementById('tierTag').textContent = DATA.title;
+  const heroName = document.getElementById('heroName');
+  heroName.innerHTML = DATA.name.split(' ').map(w => '<span class="word">'+w+'</span>').join(' ');
+  document.getElementById('heroDist').textContent = DATA.dist;
+  const link = document.getElementById('officialLink');
+  if (DATA.url) link.href = DATA.url; else link.style.display = 'none';
+  const photo = document.getElementById('heroPhoto');
+  photo.src = DATA.photo;
+  photo.onerror = () => {
+    photo.style.display = 'none';
+    photo.parentElement.style.background = 'var(--card)';
+    photo.parentElement.insertAdjacentHTML('beforeend',
+      '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:96px;font-weight:900;color:var(--accent);border-radius:50%;border:2px solid var(--border-strong)">'+DATA.name[0]+'</div>');
+  };
+
+  // populate impact-card targets from DATA keys
+  document.querySelectorAll('[data-key]').forEach(el => {
+    const k = el.getAttribute('data-key');
+    const v = DATA[k];
+    if (v == null) return;
+    el.setAttribute('data-count', v);
+  });
+  // populate "% of all CBES" footer on each impact card
+  document.querySelectorAll('[data-pct-key]').forEach(el => {
+    const k = el.getAttribute('data-pct-key');
+    const num = DATA[k];
+    const denom = DATA['cbes_' + k];
+    if (num == null || !denom) return;
+    const pct = num / denom * 100;
+    const label = ({
+      total:'CBES Consumers', lives_touched:'CBES Lives Touched',
+      total_meals:'CBES Meals',     total_care_hours:'CBES Care Hours',
+    })[k] || 'CBES Total';
+    if (pct >= 99.5){
+      el.classList.add('solo');
+      el.innerHTML = '<span class="pct-num">Citywide total</span>';
+    } else {
+      const pretty = pct >= 10 ? Math.round(pct) : pct.toFixed(1).replace(/\.0$/, '');
+      el.innerHTML = '<span class="pct-num">' + pretty + '%</span>'
+                   + '<span class="pct-lbl">of ' + label + '</span>';
+    }
+  });
+  const _nh = document.getElementById('nhRate'); if (_nh) _nh.textContent = '$' + NH_HOURLY.toFixed(2);
+  const _hc = document.getElementById('hcRate'); if (_hc) _hc.textContent = '$' + HC_HOURLY.toFixed(2);
+
+
+  // ---- district title + sub ----
+  document.getElementById('districtTitle').textContent = DATA.dist;
+  const _dsub = document.getElementById('districtSub');
+  if (_dsub) _dsub.textContent = DATA.scope === 'state'
+    ? 'Statewide constituency — CBES service area shown.'
+    : DATA.scope === 'city'
+    ? 'Citywide constituency — CBES service area shown.'
+    : 'CBES consumers live across this district.';
+  document.getElementById('mapLegend').textContent = DATA.dist;
+
+  // ---- 3D map (deck.gl) ----
+  const conditionColors = {
+    'total':                              [125,211,252],   // cyan — overall density
+    "Alzheimer's & Related Dementias":    [251,146,60],
+    'Diabetes':                            [34,211,238],
+    'Heart & Circulation':                 [239,68,68],
+    'Mental Health':                       [52,211,153],
+    'Obstructive Lung':                    [249,115,22],
+    'Social Isolation':                    [167,139,250],
+    'justice':                             [251,146,60],
+  };
+  const conditionLabels = {
+    'total':                              'All consumers',
+    "Alzheimer's & Related Dementias":    "Alzheimer's & Dementia",
+    'Diabetes':                            'Diabetes',
+    'Heart & Circulation':                 'Heart',
+    'Mental Health':                       'Mental Health',
+    'Obstructive Lung':                    'Lung',
+    'Social Isolation':                    'Social Isolation',
+    'justice':                             'Justice-Impacted',
+  };
+  let activeMetric = 'total';
+  let deckMap = null;
+
+  function bbox(geojson){
+    let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+    function visit(c){
+      if (typeof c[0] === 'number'){ if(c[0]<minX)minX=c[0]; if(c[0]>maxX)maxX=c[0]; if(c[1]<minY)minY=c[1]; if(c[1]>maxY)maxY=c[1]; }
+      else c.forEach(visit);
+    }
+    if (geojson) visit(geojson.coordinates);
+    return [minX,minY,maxX,maxY];
+  }
+
+  function tileURL(){
+    return root.getAttribute('data-theme') === 'light'
+      ? 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png'
+      : 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+  }
+
+  function valFor(d, m){
+    if (m === 'total')   return d.total;
+    if (m === 'justice') return d.j || 0;
+    return d.c[m] || 0;
+  }
+
+  // Tiny deterministic offset per (metric, bin) so columns subtly shift between
+  // filters — but only when the shifted point stays INSIDE the district polygon.
+  const METRIC_OFFSET_DEG = 0.00022;
+  function strHash(s){
+    let h = 2166136261;
+    for (let i=0; i<s.length; i++){ h ^= s.charCodeAt(i); h = (h * 16777619) >>> 0; }
+    return h;
+  }
+  // ---- point-in-polygon (works for Polygon + MultiPolygon GeoJSON) ----
+  function pointInRing(lon, lat, ring){
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++){
+      const xi = ring[i][0], yi = ring[i][1];
+      const xj = ring[j][0], yj = ring[j][1];
+      const intersect = ((yi > lat) !== (yj > lat))
+                     && (lon < (xj - xi) * (lat - yi) / ((yj - yi) || 1e-12) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+  function pointInGeom(lon, lat, geom){
+    if (!geom) return true;
+    if (geom.type === 'Polygon'){
+      const rings = geom.coordinates;
+      if (!pointInRing(lon, lat, rings[0])) return false;
+      for (let h = 1; h < rings.length; h++) if (pointInRing(lon, lat, rings[h])) return false;
+      return true;
+    }
+    if (geom.type === 'MultiPolygon'){
+      for (const poly of geom.coordinates){
+        if (!pointInRing(lon, lat, poly[0])) continue;
+        let hole = false;
+        for (let h = 1; h < poly.length; h++) if (pointInRing(lon, lat, poly[h])){hole = true; break;}
+        if (!hole) return true;
+      }
+      return false;
+    }
+    return true;
+  }
+  const _districtGeom = DATA.geometry;
+  function metricOffset(d, m){
+    if (m === 'total') return [0, 0];
+    const h = strHash(m + ':' + d.lat.toFixed(4) + ':' + d.lon.toFixed(4));
+    const fx = ((h        & 0xFFFF) / 65535) * 2 - 1;
+    const fy = (((h>>>16) & 0xFFFF) / 65535) * 2 - 1;
+    const ox = fx * METRIC_OFFSET_DEG, oy = fy * METRIC_OFFSET_DEG;
+    // verify offset point still falls inside the district polygon — if not, snap back
+    if (_districtGeom && !pointInGeom(d.lon + ox, d.lat + oy, _districtGeom)){
+      return [0, 0];
+    }
+    return [ox, oy];
+  }
+
+  function buildLayers(){
+    const stroke = getComputedStyle(root).getPropertyValue('--district-stroke').trim() || '#7dd3fc';
+    const fillCss = getComputedStyle(root).getPropertyValue('--district-fill').trim() || 'rgba(125,211,252,0.18)';
+    const isLight = root.getAttribute('data-theme') === 'light';
+
+    // dynamic elevation scaling: tallest hex ~ 1500m
+    const maxV = Math.max(1, ...(DATA.hex_bins||[]).map(b => valFor(b, activeMetric)));
+    const elevationScale = 1500 / maxV;
+
+    const color = conditionColors[activeMetric] || [125,211,252];
+
+    const layers = [
+      // tile basemap (proper raster tiles via deck.gl TileLayer)
+      new deck.TileLayer({
+        id: 'tiles',
+        data: tileURL().replace(/\{s\}/g, 'a').replace(/\{r\}/g, ''),
+        minZoom: 0, maxZoom: 19, tileSize: 256,
+        renderSubLayers: props => {
+          const {bbox: {west, south, east, north}} = props.tile;
+          return new deck.BitmapLayer(props, {
+            data: null,
+            image: props.data,
+            bounds: [west, south, east, north],
+          });
+        },
+      }),
+      // district polygon outline
+      DATA.geometry ? new deck.GeoJsonLayer({
+        id: 'district',
+        data: { type:'Feature', geometry: DATA.geometry },
+        stroked: true,
+        filled: true,
+        getFillColor: [...color, isLight ? 14 : 22],
+        getLineColor: [...color, 220],
+        lineWidthMinPixels: 2,
+        getLineWidth: 3,
+      }) : null,
+      // 3D hex columns
+      new deck.ColumnLayer({
+        id: 'hex',
+        data: DATA.hex_bins || [],
+        diskResolution: 6,         // hexagonal
+        radius: 80,                // meters
+        extruded: true,
+        elevationScale: elevationScale,
+        getPosition: d => {
+          const o = metricOffset(d, activeMetric);
+          return [d.lon + o[0], d.lat + o[1]];
+        },
+        getElevation: d => valFor(d, activeMetric),
+        getFillColor: d => {
+          const v = valFor(d, activeMetric);
+          const intensity = Math.min(1, v / maxV);
+          return [...color, Math.round(40 + intensity * 200)];
+        },
+        getLineColor: [255,255,255, isLight ? 60 : 30],
+        material: {ambient: 0.55, diffuse: 0.6, shininess: 32, specularColor: [255,255,255]},
+        pickable: true,
+        autoHighlight: true,
+        highlightColor: [...color, 255],
+        updateTriggers: {
+          getPosition: activeMetric,
+          getElevation: activeMetric,
+          getFillColor: activeMetric,
+        },
+        transitions: {
+          getPosition:  {duration: 800, easing: t => 1 - Math.pow(1-t, 3)},
+          getElevation: {duration: 800, easing: t => 1 - Math.pow(1-t, 3)},
+          getFillColor: {duration: 600},
+        },
+      }),
+    ].filter(Boolean);
+    return layers;
+  }
+
+  let mapCenter = {lon: -71.06, lat: 42.36, zoom: 11};
+  let curViewState = null;
+
+  function pushViewState(){
+    if (deckMap) deckMap.setProps({ viewState: curViewState });
+  }
+
+  function initMap(){
+    const geom = DATA.geometry;
+    if (geom){
+      const [w,s,e,n] = bbox(geom);
+      mapCenter.lon = (w+e)/2;
+      mapCenter.lat = (s+n)/2;
+      const span = Math.max(e-w, n-s);
+      mapCenter.zoom = Math.max(11.5, Math.min(15, 13 - Math.log2(span / 0.05)));
+    }
+    curViewState = {
+      longitude: mapCenter.lon, latitude: mapCenter.lat,
+      zoom: Math.max(10, mapCenter.zoom - 2.2),
+      pitch: 0, bearing: 0,
+    };
+    deckMap = new deck.DeckGL({
+      container: 'map',
+      viewState: curViewState,
+      controller: { dragRotate: true, scrollZoom: {smooth: true, speed: 0.005}, touchRotate: true },
+      layers: buildLayers(),
+      onViewStateChange: ({viewState}) => {
+        const {transitionDuration, transitionInterpolator, transitionEasing, ...clean} = viewState;
+        curViewState = clean;
+        pushViewState();
+      },
+      getTooltip: ({object}) => {
+        if (!object || !object.lat) return null;
+        const v = valFor(object, activeMetric);
+        const total = object.total;
+        if (activeMetric === 'total'){
+          return {text: total + ' consumers'};
+        }
+        const pct = total ? Math.round(v / total * 100) : 0;
+        return {text: v + ' / ' + total + ' (' + pct + '%) — ' + conditionLabels[activeMetric]};
+      },
+    });
+  }
+
+  function setViewState(next, opts){
+    opts = opts || {};
+    curViewState = Object.assign({}, curViewState, next);
+    const vs = Object.assign({}, curViewState, {
+      transitionDuration: opts.duration || 600,
+    });
+    if (opts.fly) vs.transitionInterpolator = new deck.FlyToInterpolator({speed: 1.4, curve: 1.4});
+    else          vs.transitionInterpolator = new deck.LinearInterpolator(['target','zoom','bearing','pitch','longitude','latitude']);
+    deckMap.setProps({ viewState: vs });
+  }
+
+  let hasFlownIn = false;
+  function flyIn(){
+    if (!deckMap || hasFlownIn) return;
+    hasFlownIn = true;
+    setViewState({
+      longitude: mapCenter.lon, latitude: mapCenter.lat,
+      zoom: mapCenter.zoom, pitch: 52, bearing: -22,
+    }, {duration: 2400, fly: true});
+  }
+
+  // controls — handle pointerdown so deck.gl's controller doesn't swallow the gesture on touch
+  function runMapAction(act){
+    if (act === 'zoomIn')    setViewState({zoom: Math.min(18, (curViewState.zoom||11) + 0.8)});
+    if (act === 'zoomOut')   setViewState({zoom: Math.max(8,  (curViewState.zoom||11) - 0.8)});
+    if (act === 'rotateCW')  setViewState({bearing: (curViewState.bearing||0) - 30});
+    if (act === 'rotateCCW') setViewState({bearing: (curViewState.bearing||0) + 30});
+    if (act === 'reset')     setViewState({
+      longitude: mapCenter.lon, latitude: mapCenter.lat,
+      zoom: mapCenter.zoom, pitch: 52, bearing: -22,
+    }, {duration: 900, fly: true});
+  }
+  document.querySelectorAll('#mapControls .map-ctl').forEach(btn => {
+    const handler = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      runMapAction(btn.getAttribute('data-act'));
+    };
+    btn.addEventListener('click',       handler);
+    btn.addEventListener('pointerdown', e => e.stopPropagation()); // keep deck from grabbing it
+    btn.addEventListener('touchstart',  e => e.stopPropagation(), {passive:true});
+  });
+
+  function metricStats(){
+    const totalConsumers = DATA.total || 0;
+    if (activeMetric === 'total'){
+      return {
+        kind: 'count',
+        count: totalConsumers,
+        label: 'consumers in this district',
+      };
+    }
+    if (activeMetric === 'justice'){
+      const n = (DATA.justice || {}).total || 0;
+      return {
+        kind: 'pct',
+        pct: totalConsumers ? Math.round(n / totalConsumers * 100) : 0,
+        label: 'Justice-impacted',
+        sub: n.toLocaleString() + ' of ' + totalConsumers.toLocaleString() + ' consumers',
+      };
+    }
+    // health condition: use assessed denominator so map % matches Health bars
+    const item = ((DATA.conditions || {}).items || {})[activeMetric] || {n:0, pct:0};
+    const assessed = (DATA.conditions || {})._assessed || 0;
+    return {
+      kind: 'pct',
+      pct: Math.round(item.pct),
+      label: conditionLabels[activeMetric],
+      sub: item.n.toLocaleString() + ' of ' + assessed.toLocaleString() + ' assessed',
+    };
+  }
+  function renderMapStat(){
+    const el = document.getElementById('mapStat');
+    if (!el) return;
+    const s = metricStats();
+    const color = (conditionColors[activeMetric] || [125,211,252]).join(',');
+    if (s.kind === 'count'){
+      el.innerHTML =
+        '<div class="map-stat-num" style="color:rgb(' + color + ')">' + s.count.toLocaleString() + '</div>' +
+        '<div class="map-stat-lbl">' + s.label + '</div>';
+    } else {
+      el.innerHTML =
+        '<div class="map-stat-num" style="color:rgb(' + color + ')">' + s.pct + '%</div>' +
+        '<div class="map-stat-lbl">' + s.label + '</div>';
+    }
+  }
+
+  function refreshLayers(){
+    if (!deckMap) return;
+    deckMap.setProps({ layers: buildLayers() });
+  }
+  // hook into theme toggle so basemap re-fetches with new style
+  const _origToggle = document.getElementById('themeBtn').onclick;
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    setTimeout(refreshLayers, 50);
+  });
+
+  // build filter UI
+  function renderFilter(){
+    const el = document.getElementById('mapFilter');
+    if (!el) return;
+    const metrics = ['total'].concat((DATA.condition_keys||[]).filter(k => (DATA.conditions?.items||{})[k]));
+    el.innerHTML = metrics.map(m => {
+      const cls = m === activeMetric ? 'active' : '';
+      const rgb = (conditionColors[m]||[125,211,252]).join(',');
+      const lbl = conditionLabels[m] || m;
+      return '<button class="map-pill ' + cls + '" data-m="' + m + '">'
+           + '<span class="dot" style="background:rgb(' + rgb + ')"></span>'
+           + lbl + '</button>';
+    }).join('');
+    el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+      activeMetric = b.getAttribute('data-m');
+      el.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+      refreshLayers();
+      renderMapStat();
+    }));
+  }
+  renderFilter();
+  initMap();
+  renderMapStat();
+
+  // ---- popup mode (open the 3D map filtered to a specific condition) ----
+  const mapStage = document.getElementById('mapStage');
+  const mapBackdrop = document.getElementById('mapBackdrop');
+  const mapStageHome = mapStage.parentNode;          // origin: District slide-inner
+  const mapHomeAnchor = document.createComment('map-stage anchor');
+  mapStageHome.insertBefore(mapHomeAnchor, mapStage);
+  function setActiveMetric(m){
+    if (!m) return;
+    activeMetric = m;
+    document.querySelectorAll('#mapFilter .map-pill').forEach(b => {
+      b.classList.toggle('active', b.getAttribute('data-m') === m);
+    });
+    refreshLayers();
+    renderMapStat();
+  }
+  function openMapPopup(metric){
+    // detach from the (display:none) District slide and pin to body so it can render
+    if (mapStage.parentNode !== document.body){
+      document.body.appendChild(mapStage);
+    }
+    mapStage.classList.add('popup-mode');
+    mapBackdrop.classList.add('open');
+    document.body.style.overflow = 'hidden';
+    setActiveMetric(metric);
+    // re-trigger flyIn so popup feels cinematic
+    hasFlownIn = false;
+    setTimeout(() => { if (deckMap) deckMap.redraw(true); flyIn(); }, 80);
+  }
+  function closeMapPopup(){
+    mapStage.classList.remove('popup-mode');
+    mapBackdrop.classList.remove('open');
+    document.body.style.overflow = '';
+    // move back to District slide
+    if (mapHomeAnchor.parentNode){
+      mapHomeAnchor.parentNode.insertBefore(mapStage, mapHomeAnchor);
+    }
+    setTimeout(() => deckMap && deckMap.redraw(true), 80);
+  }
+  document.getElementById('mapExpand').addEventListener('click', () => openMapPopup());
+  document.getElementById('mapClose').addEventListener('click', closeMapPopup);
+  mapBackdrop.addEventListener('click', closeMapPopup);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && mapStage.classList.contains('popup-mode')) closeMapPopup();
+  });
+
+  // ---- count-up ----
+  function fmt(n){ return n >= 10000 ? n.toLocaleString() : n.toLocaleString(); }
+  function countUp(el, target){
+    const dur = 1600; const start = performance.now();
+    const isFloat = !Number.isInteger(target);
+    function tick(now){
+      const t = Math.min(1, (now - start) / dur);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const v = target * eased;
+      el.textContent = isFloat
+        ? v.toLocaleString('en-US', {minimumFractionDigits:1, maximumFractionDigits:1})
+        : fmt(Math.round(v));
+      if (t < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  // ---- charts ----
+  const chartGrid = document.getElementById('chartsGrid');
+  const palette = {
+    age:        ['#f59e0b','#22d3ee','#34d399','#6366f1','#94a3b8'],
+    gender:     ['#f472b6','#7dd3fc','#a78bfa'],
+    masshealth: ['#a78bfa','#94a3b8'],
+    ethnicity:  ['#a78bfa','#ef4444','#06b6d4','#10b981','#f59e0b','#fb923c','#94a3b8'],
+    income:     ['#fb923c','#34d399'],
+  };
+  const ageOrder = ['Under 65','65–74','75–84','85+','Unknown'];
+
+  function bucketOther(items, minPct, maxItems){
+    items = items.slice().sort((a,b) => b.value - a.value);
+    const keep = [];
+    let otherN = 0, otherPct = 0;
+    const isOtherLbl = (lbl) => /^other$/i.test(String(lbl).trim());
+    for (const it of items){
+      if (!isOtherLbl(it.label) && keep.length < maxItems && it.pct >= minPct) keep.push(it);
+      else { otherN += it.value; otherPct += it.pct; }
+    }
+    if (otherN > 0) keep.push({label:'Other', value:otherN, pct:otherPct});
+    return keep;
+  }
+
+  // Map of full → respectful display label for the donut center subtitle.
+  // Long racial / ethnic / clinical labels are kept intact; the SVG <text> element
+  // shrinks the font when needed so we never reduce a category to a single word.
+  function shortLabel(lbl){
+    if (!lbl) return '';
+    const map = {
+      'Black/African American': 'Black/African American',
+      'Non-Minority (White, non-Hispanic)': 'White, non-Hispanic',
+      "Alzheimer's & Related Dementias": "Alzheimer's & Dementia",
+      'Heart & Circulation': 'Heart & Circulation',
+      'Obstructive Lung': 'Lung',
+      'Social Isolation': 'Social Isolation',
+      'Mental Health': 'Mental Health',
+      'No MassHealth': 'No MassHealth',
+    };
+    return map[lbl] || lbl;
+  }
+  // Auto-shrink the donut subtitle so long labels (like "Black/African American") fit cleanly
+  function donutSubFont(lbl){
+    const n = String(lbl || '').length;
+    if (n <= 6)  return 9;
+    if (n <= 10) return 8.5;
+    if (n <= 14) return 7.5;
+    if (n <= 18) return 6.5;
+    return 5.8;
+  }
+
+  function renderDonut(card, title, key, dataObj, order, opts){
+    opts = opts || {};
+    let items = order
+      ? order.filter(k => dataObj[k]).map(k => ({label:k, value:dataObj[k].n, pct:dataObj[k].pct}))
+      : Object.entries(dataObj).map(([k,v]) => ({label:k, value:v.n, pct:v.pct}));
+
+    // headline override: e.g. age shows "% over 65 of full population"
+    let headlinePct, headlineL;
+
+    if (opts.over65){
+      // Drop "Under 65" and "Unknown" entirely; renormalize within 65+
+      const fullTotal = items.reduce((s,i) => s + i.value, 0);
+      const under = items.find(i => /under\s*65|unknown/i.test(i.label));
+      const unknown = items.find(i => /^unknown$/i.test(i.label));
+      items = items.filter(i => !/under\s*65|unknown/i.test(i.label));
+      const sub = items.reduce((s,i) => s + i.value, 0);
+      items = items.map(i => ({label:i.label, value:i.value, pct: sub ? (i.value/sub*100) : 0}));
+      headlinePct = fullTotal ? Math.round(sub / fullTotal * 100) : 0;
+      headlineL = 'Over 65';
+    } else {
+      headlinePct = items[0]?.pct || 0;
+      headlineL = items[0]?.label || '';
+    }
+
+    items = bucketOther(items, opts.minPct || 0.5, opts.maxItems || 7);
+
+    const total = items.reduce((s,it) => s + it.value, 0);
+    const colors = palette[key] || palette.ethnicity;
+    const C = 60;
+    const CIRC = 2 * Math.PI * C;
+    const cx = 70, cy = 70;
+    let acc = 0;
+    const arcs = items.map((it, i) => {
+      const frac = total ? it.value / total : 0;
+      const dash = CIRC * frac;
+      const offset = -CIRC * acc;
+      acc += frac;
+      return '<circle cx="'+cx+'" cy="'+cy+'" r="'+C+'" fill="none" stroke="'+colors[i % colors.length]+
+             '" stroke-width="20" stroke-dashoffset="'+offset+'" transform="rotate(-90 '+cx+' '+cy+')" stroke-linecap="butt" data-target-dash="'+dash+' '+CIRC+'" stroke-dasharray="0 '+CIRC+'"/>';
+    }).join('');
+
+    const centerPct = typeof headlinePct === 'number' ? Math.round(headlinePct) : headlinePct;
+    const html =
+      '<div class="chart-title">'+title+'</div>' +
+      '<div class="donut-wrap">' +
+        '<svg class="donut-svg" viewBox="0 0 140 140">'+arcs+
+          '<text class="donut-center" x="70" y="70" text-anchor="middle">'+centerPct+'%</text>' +
+          '<text class="donut-center-sub" x="70" y="86" text-anchor="middle" style="font-size:'+donutSubFont(shortLabel(headlineL))+'px">'+shortLabel(headlineL).toUpperCase()+'</text>' +
+        '</svg>' +
+        '<div class="legend">' + items.map((it, i) =>
+          '<div class="legend-row" data-tip="'+it.label.replace(/"/g,'&quot;')+' — '+fmt(it.value)+' · '+it.pct.toFixed(0)+'%">' +
+            '<span class="legend-dot" style="background:'+colors[i % colors.length]+'"></span>' +
+            '<span class="name">'+it.label+'</span>' +
+            '<span class="val">'+fmt(it.value)+' · '+it.pct.toFixed(0)+'%</span>' +
+          '</div>'
+        ).join('') + '</div>' +
+      '</div>';
+    card.innerHTML = html;
+  }
+
+  function renderBars(card, title, key, dataObj, opts){
+    opts = opts || {};
+    let items = Object.entries(dataObj).map(([k,v]) => ({label:k, value:v.n, pct:v.pct}));
+    items = bucketOther(items, opts.minPct || 1, opts.maxItems || 6);
+    const colors = palette[key] || palette.ethnicity;
+    const max = Math.max(...items.map(i => i.pct), 1);
+    const html =
+      '<div class="chart-title">'+title+'</div>' +
+      '<div class="bar-list">' + items.map((it, i) =>
+        '<div class="bar-row"><div class="meta"><span class="lbl">'+it.label+'</span><span class="val">'+fmt(it.value)+' · '+it.pct.toFixed(0)+'%</span></div>' +
+        '<div class="bar-track"><div class="bar-fill" data-target="'+(it.pct/max*100).toFixed(2)+'" style="background:'+colors[i % colors.length]+'"></div></div></div>'
+      ).join('') + '</div>';
+    card.innerHTML = html;
+  }
+
+  function chartCardEl(){ const d = document.createElement('div'); d.className='chart-card'; return d; }
+
+  function buildCharts(){
+    const order = [
+      ['Age',             'age',        DATA.age,        ageOrder, 'donut', {over65:true}],
+      ['Gender Identity', 'gender',     DATA.gender,     null,     'donut', {}],
+      ['Ethnicity',  'ethnicity',  DATA.ethnicity,  null,     'donut', {minPct:2, maxItems:5}],
+      ['MassHealth', 'masshealth', DATA.masshealth, null,     'donut', {}],
+    ];
+    let any = false;
+    order.forEach(([title, key, data, ord, type, opts]) => {
+      if (!data || !Object.keys(data).length) return;
+      any = true;
+      const c = chartCardEl();
+      chartGrid.appendChild(c);
+      if (type === 'donut') renderDonut(c, title, key, data, ord, opts);
+      else renderBars(c, title, key, data, opts);
+    });
+    if (!any) chartGrid.innerHTML = '<div class="empty">No demographic data for this district yet.</div>';
+  }
+
+  function buildReports(){
+    const block = document.getElementById('reportsBlock');
+    if (!DATA.r_total){
+      block.innerHTML = '<div class="empty">No elder-abuse reports recorded for this district in our current dataset.</div>';
+      return;
+    }
+    const items = Object.entries(DATA.r_allegation || {}).map(([k,v]) => ({label:k, value:v.n, pct:v.pct}));
+    const colors = ['#ef4444','#f97316','#fbbf24','#a78bfa','#60a5fa','#34d399','#f472b6','#fb923c'];
+    const max = Math.max(...items.map(i => i.pct), 1);
+    block.innerHTML =
+      '<div class="reports-summary">' +
+        '<div class="reports-bigno" data-count="'+DATA.r_total+'">0</div>' +
+        '<p>reports filed in this district.</p>' +
+      '</div>' +
+      '<div class="bar-list">' + items.map((it, i) =>
+        '<div class="bar-row"><div class="meta"><span class="lbl">'+it.label+'</span><span class="val">'+fmt(it.value)+' · '+it.pct.toFixed(0)+'%</span></div>' +
+        '<div class="bar-track"><div class="bar-fill" data-target="'+(it.pct/max*100).toFixed(2)+'" style="background:'+colors[i % colors.length]+'"></div></div></div>'
+      ).join('') + '</div>';
+  }
+
+  function buildSavings(){
+    const card = document.getElementById('savingsCard');
+    const hours = DATA.total_care_hours || 0;
+    if (!hours){
+      card.innerHTML = '<div class="empty">No care-hour data for this district yet.</div>';
+      return;
+    }
+    const nhCost = hours * NH_HOURLY;
+    const hcCost = hours * HC_HOURLY;
+    const savings = nhCost - hcCost;
+    const fmtUSD = n => '$' + Math.round(n).toLocaleString();
+    card.innerHTML =
+      '<div class="savings-headline"><span class="lbl">CBES saves</span><span class="amt">'+fmtUSD(savings)+'</span></div>' +
+      '<div class="savings-sub">'+fmt(hours)+' CARE HOURS · 2025 YTD</div>' +
+      '<div class="savings-bars">' +
+        '<div class="savings-bar nh"><div class="lbl">Nursing Home<span class="small">$'+NH_HOURLY+'/hr</span></div><div class="track"><div class="fill" data-target="100" data-text="'+fmtUSD(nhCost)+'"></div></div></div>' +
+        '<div class="savings-bar hc"><div class="lbl">CBES Home Care<span class="small">$'+HC_HOURLY+'/hr</span></div><div class="track"><div class="fill" data-target="'+((HC_HOURLY/NH_HOURLY)*100).toFixed(2)+'" data-text="'+fmtUSD(hcCost)+'"></div></div></div>' +
+      '</div>';
+  }
+
+  function buildMedical(){
+    const block = document.getElementById('medicalBlock');
+    const c = DATA.conditions || {_assessed: 0, items: {}};
+    if (!c._assessed){
+      block.innerHTML = '<div class="empty">No clinical assessments recorded for this district yet.</div>';
+      return;
+    }
+    const items = Object.entries(c.items).map(([k,v]) => ({label:k, value:v.n, pct:v.pct}));
+    const colors = ['#a78bfa','#ef4444','#06b6d4','#10b981','#f59e0b','#fb923c','#94a3b8'];
+    const max = Math.max(...items.map(i => i.pct), 1);
+    block.innerHTML =
+      '<div class="reports-summary">' +
+        '<div class="reports-bigno" style="color:#a78bfa" data-count="'+c._assessed+'">0</div>' +
+        '<p>consumers assessed in this district.</p>' +
+      '</div>' +
+      '<div class="bar-list">' + items.map((it, i) =>
+        '<div class="bar-row"><div class="meta"><span class="lbl">'+it.label+'</span><span class="val">'+fmt(it.value)+' · '+it.pct.toFixed(0)+'%</span></div>' +
+        '<div class="bar-track"><div class="bar-fill" data-target="'+(it.pct/max*100).toFixed(2)+'" style="background:'+colors[i % colors.length]+'"></div></div></div>'
+      ).join('') + '</div>';
+    block.querySelectorAll('.bar-row[data-condition]').forEach(row => {
+      row.addEventListener('click', () => {
+        const m = row.getAttribute('data-condition');
+        if (window.__openMapPopup) window.__openMapPopup(m);
+      });
+    });
+  }
+
+  function buildJustice(){
+    const block = document.getElementById('justiceBlock');
+    const j = DATA.justice || {total:0, categories:{}};
+    if (!j.total){
+      block.innerHTML = '<div class="empty">No justice-impacted consumers identified for this district in our current dataset.</div>';
+      return;
+    }
+    let items = Object.entries(j.categories).map(([k,v]) => ({label:k, value:v.n, pct:v.pct}));
+    items = bucketOther(items, 3, 5);  // bucket anything below 3% into Other
+    const colors = ['#fb923c','#ef4444','#a78bfa','#f97316','#fbbf24','#60a5fa','#34d399','#94a3b8'];
+
+    const C = 90;
+    const CIRC = 2 * Math.PI * C;
+    const cx = 110, cy = 110;
+    let acc = 0;
+    const arcs = items.map((it, i) => {
+      const frac = it.pct / 100;
+      const dash = CIRC * frac;
+      const offset = -CIRC * acc;
+      acc += frac;
+      return '<circle cx="'+cx+'" cy="'+cy+'" r="'+C+'" fill="none" stroke="'+colors[i % colors.length]+
+             '" stroke-width="28" stroke-dashoffset="'+offset+'" transform="rotate(-90 '+cx+' '+cy+')" stroke-linecap="butt" data-target-dash="'+dash+' '+CIRC+'" stroke-dasharray="0 '+CIRC+'"/>';
+    }).join('');
+
+    block.innerHTML =
+      '<div class="justice-layout">' +
+        '<div class="justice-headline">' +
+          '<div class="reports-bigno" style="color:#fb923c" data-count="'+j.total+'">0</div>' +
+          '<p>justice-impacted older adults in this district.</p>' +
+        '</div>' +
+        '<div class="justice-donut">' +
+          '<svg class="donut-lg" viewBox="0 0 220 220">'+arcs+
+            '<text class="donut-center-lg" x="110" y="108" text-anchor="middle">'+Math.round((items[0]||{pct:0}).pct)+'%</text>' +
+            '<text class="donut-center-sub-lg" x="110" y="130" text-anchor="middle">'+String((items[0]||{label:''}).label).toUpperCase()+'</text>' +
+          '</svg>' +
+          '<div class="legend justice-legend">' + items.map((it, i) =>
+            '<div class="legend-row"><span class="legend-dot" style="background:'+colors[i % colors.length]+'"></span>' +
+            '<span class="name">'+it.label+'</span><span class="val">'+fmt(it.value)+' · '+it.pct.toFixed(0)+'%</span></div>'
+          ).join('') + '</div>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function buildBudgets(){
+    const block = document.getElementById('budgetsBlock');
+    if (!block) return;
+    const t = DATA.ecop_trend || {months:[], active:[]};
+    const s = DATA.ecop_summary || {current:0, peak:0, drop_pct:0, peak_month:'', current_month:''};
+    if (!t.active || !t.active.length){
+      block.innerHTML = '<div class="empty">ECOP enrollment data unavailable.</div>';
+      return;
+    }
+    const W = 1000, H = 360, pad = {l:64, r:24, t:30, b:46};
+    const innerW = W - pad.l - pad.r, innerH = H - pad.t - pad.b;
+    const vals = t.active;
+    const maxV = Math.max(...vals);
+    const minV = Math.min(...vals);
+    const span = Math.max(1, maxV - minV);
+    const x = i => pad.l + (i / Math.max(1, vals.length - 1)) * innerW;
+    const y = v => pad.t + innerH - ((v - minV) / span) * innerH;
+    const line = vals.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join(' ');
+    const area = line + ' L ' + x(vals.length - 1).toFixed(1) + ' ' + (pad.t + innerH) +
+                 ' L ' + x(0).toFixed(1) + ' ' + (pad.t + innerH) + ' Z';
+    // gridlines (4)
+    const grids = [];
+    for (let g = 0; g <= 4; g++){
+      const gy = pad.t + (g/4) * innerH;
+      grids.push('<line x1="'+pad.l+'" x2="'+(W-pad.r)+'" y1="'+gy+'" y2="'+gy+'" stroke="currentColor" stroke-opacity="0.08"/>');
+      const gv = Math.round(maxV - (g/4) * span);
+      grids.push('<text x="'+(pad.l-10)+'" y="'+(gy+4)+'" text-anchor="end" font-size="11" fill="currentColor" opacity="0.55" font-family="DM Mono,monospace">'+gv.toLocaleString()+'</text>');
+    }
+    // x-axis labels — first, ~quarterly, last
+    const xLabels = [];
+    const stride = Math.max(1, Math.round(t.months.length / 6));
+    for (let i = 0; i < t.months.length; i += stride){
+      xLabels.push('<text x="'+x(i)+'" y="'+(H - pad.b + 22)+'" text-anchor="middle" font-size="11" fill="currentColor" opacity="0.55">'+t.months[i]+'</text>');
+    }
+    if ((t.months.length - 1) % stride !== 0){
+      xLabels.push('<text x="'+x(vals.length-1)+'" y="'+(H - pad.b + 22)+'" text-anchor="middle" font-size="11" fill="currentColor" opacity="0.55">'+t.months[t.months.length-1]+'</text>');
+    }
+    // peak + current markers
+    const peakIdx = vals.indexOf(s.peak);
+    const curIdx = vals.length - 1;
+    const markers = '' +
+      '<circle cx="'+x(peakIdx)+'" cy="'+y(s.peak)+'" r="5" fill="#fb923c"/>' +
+      '<circle cx="'+x(curIdx)+'"  cy="'+y(s.current)+'" r="5" fill="#ef4444"/>';
+
+    // unitless trend chart — strip y-axis numeric labels, keep only the line + gridlines
+    const gridsClean = [];
+    for (let g = 0; g <= 4; g++){
+      const gy = pad.t + (g/4) * innerH;
+      gridsClean.push('<line x1="'+pad.l+'" x2="'+(W-pad.r)+'" y1="'+gy+'" y2="'+gy+'" stroke="currentColor" stroke-opacity="0.08"/>');
+    }
+    block.innerHTML =
+      '<div class="budgets-headline">' +
+        '<span class="reports-bigno" style="color:#ef4444"><span data-count="'+s.drop_pct+'">0</span>%</span>' +
+        '<span class="budgets-bigno-suffix">drop in active enrollment</span>' +
+      '</div>' +
+      '<div class="budgets-grid">' +
+        '<div class="budgets-summary">' +
+          '<p class="budgets-about"><strong>The Enhanced Community Options Program (ECOP)</strong> is a Massachusetts state-funded program that helps frail elderly residents (aged 60+) with high care needs remain in their homes, preventing or delaying nursing home placement. It offers intensive, non-medical in-home services including personal care, adult day care, and chore services.</p>' +
+        '</div>' +
+        '<div class="budgets-chart-wrap">' +
+          '<svg class="budgets-svg" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none">' +
+            '<defs>' +
+              '<linearGradient id="budgetsGrad" x1="0" y1="0" x2="0" y2="1">' +
+                '<stop offset="0%" stop-color="#ef4444" stop-opacity="0.35"/>' +
+                '<stop offset="100%" stop-color="#ef4444" stop-opacity="0"/>' +
+              '</linearGradient>' +
+            '</defs>' +
+            gridsClean.join('') +
+            '<path d="'+area+'" fill="url(#budgetsGrad)"/>' +
+            '<path d="'+line+'" fill="none" stroke="#ef4444" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>' +
+            xLabels.join('') +
+          '</svg>' +
+          '<div class="budgets-caption">ECOP / Non-Waiver enrollment trend</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="budgets-banner">' +
+        '<div class="budgets-banner-tag">As of July 1, 2025</div>' +
+        '<div class="budgets-banner-text">Massachusetts now uses <strong>managed intake</strong> across all Aging Services Access Points (ASAPs) due to budget constraints. Only the most urgent cases receive immediate services. Others are placed on a waitlist.</div>' +
+      '</div>';
+  }
+
+  buildCharts();
+  buildReports();
+  buildMedical();
+  buildJustice();
+  buildSavings();
+  buildBudgets();
+
+  // ---- cursor-spotlight on cards ----
+  function attachSpotlight(){
+    document.querySelectorAll('.chart-card, .savings-card, .stat-card').forEach(el => {
+      if (el.__spot) return;
+      el.__spot = true;
+      el.addEventListener('mousemove', e => {
+        const r = el.getBoundingClientRect();
+        el.style.setProperty('--mx', ((e.clientX - r.left) / r.width  * 100) + '%');
+        el.style.setProperty('--my', ((e.clientY - r.top)  / r.height * 100) + '%');
+      });
+    });
+  }
+  attachSpotlight();
+
+  // ---- carousel (fade between slides; one visible at a time) ----
+  const slides = ['impact','savings','budgets','district','people','reports','medical','justice'];
+  const tabs  = document.querySelectorAll('.carousel-tabs button');
+  const prevBtn = document.querySelector('.carousel-arrow.floating.prev');
+  const nextBtn = document.querySelector('.carousel-arrow.floating.next');
+  const counter = document.getElementById('carCur');
+  document.getElementById('carTotal').textContent = slides.length;
+  let cur = 0;
+
+  function triggerSlideAnim(id){
+    const slide = document.getElementById(id);
+    if (!slide) return;
+
+    // Reset everything so the animation replays each time the slide opens
+    slide.querySelectorAll('[data-count]').forEach(el => {
+      el.classList.remove('done');
+      el.textContent = '0';
+    });
+    slide.querySelectorAll('.bar-fill[data-target]').forEach(b => {
+      b.classList.remove('done');
+      b.style.width = '0%';
+    });
+    slide.querySelectorAll('circle[data-target-dash]').forEach(c => {
+      c.classList.remove('done');
+      const totalCirc = c.getAttribute('data-target-dash').split(' ')[1];
+      c.setAttribute('stroke-dasharray', '0 ' + totalCirc);
+    });
+    slide.querySelectorAll('.savings-bar .fill[data-target]').forEach(f => {
+      f.classList.remove('done');
+      f.style.width = '0%';
+      f.textContent = '';
+    });
+
+    // Now play the animations
+    slide.querySelectorAll('[data-count]').forEach(el => {
+      el.classList.add('done');
+      countUp(el, parseFloat(el.getAttribute('data-count')) || 0);
+    });
+    slide.querySelectorAll('.bar-fill[data-target]').forEach((b, i) => {
+      b.classList.add('done');
+      setTimeout(() => { b.style.width = b.getAttribute('data-target') + '%'; }, i * 70 + 200);
+    });
+    slide.querySelectorAll('circle[data-target-dash]').forEach((c, i) => {
+      c.classList.add('done');
+      setTimeout(() => c.setAttribute('stroke-dasharray', c.getAttribute('data-target-dash')), i * 90 + 200);
+    });
+    slide.querySelectorAll('.savings-bar .fill[data-target]').forEach((f, i) => {
+      f.classList.add('done');
+      setTimeout(() => {
+        f.style.width = f.getAttribute('data-target') + '%';
+        f.textContent = f.getAttribute('data-text') || '';
+      }, i * 200 + 350);
+    });
+    if (id === 'district' && deckMap){
+      setTimeout(() => {
+        deckMap.redraw(true);
+        hasFlownIn = false;   // replay cinematic on every visit to District
+        flyIn();
+      }, 250);
+    }
+  }
+
+  const tabsContainer = document.querySelector('.carousel-tabs');
+  function goto(i){
+    cur = Math.max(0, Math.min(slides.length - 1, i));
+    slides.forEach((id, idx) => {
+      const s = document.getElementById(id);
+      if (s) s.classList.toggle('active', idx === cur);
+    });
+    tabs.forEach((b, idx) => b.classList.toggle('active', idx === cur));
+    prevBtn.disabled = cur === 0;
+    nextBtn.disabled = cur === slides.length - 1;
+    counter.textContent = cur + 1;
+    history.replaceState(null, '', '#' + slides[cur]);
+    // keep active tab in view inside the horizontally-scrollable tab list
+    const activeBtn = tabs[cur];
+    if (activeBtn && tabsContainer){
+      const btnRect = activeBtn.getBoundingClientRect();
+      const conRect = tabsContainer.getBoundingClientRect();
+      if (btnRect.right > conRect.right - 24){
+        tabsContainer.scrollBy({left: btnRect.right - conRect.right + 32, behavior: 'smooth'});
+      } else if (btnRect.left < conRect.left + 4){
+        tabsContainer.scrollBy({left: btnRect.left - conRect.left - 16, behavior: 'smooth'});
+      }
+    }
+    triggerSlideAnim(slides[cur]);
+  }
+
+  tabs.forEach((b, i) => b.addEventListener('click', () => goto(i)));
+  prevBtn.addEventListener('click', () => goto(cur - 1));
+  nextBtn.addEventListener('click', () => goto(cur + 1));
+  document.addEventListener('keydown', e => {
+    if (['INPUT','TEXTAREA'].includes(e.target.tagName)) return;
+    if (e.key === 'ArrowRight') goto(cur + 1);
+    if (e.key === 'ArrowLeft')  goto(cur - 1);
+  });
+
+  // ---- touch swipe (right side / data area) ----
+  const profileMain = document.querySelector('.profile-main');
+  let touchStartX = 0, touchStartY = 0, touchActive = false;
+  // selectors that own their own touch gestures and shouldn't trigger slide swipe
+  const NO_SWIPE = '#map, .map-wrap, .map-filter, .map-stat, canvas, .leaflet-container';
+  profileMain.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) { touchActive = false; return; }
+    if (e.target.closest && e.target.closest(NO_SWIPE)) { touchActive = false; return; }
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+    touchActive = true;
+  }, {passive:true});
+  profileMain.addEventListener('touchend', e => {
+    if (!touchActive) return;
+    touchActive = false;
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    const dy = e.changedTouches[0].clientY - touchStartY;
+    // require horizontal swipe at least 60px and dominant over vertical
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4){
+      goto(cur + (dx < 0 ? 1 : -1));
+    }
+  }, {passive:true});
+
+  // disable browser's "scroll to last position" so #impact hash doesn't jump
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  const hash = window.location.hash.slice(1);
+  const startIdx = slides.indexOf(hash);
+  goto(startIdx >= 0 ? startIdx : 0);
+  window.scrollTo(0, 0);
+  setTimeout(() => window.scrollTo(0, 0), 0);
+  setTimeout(() => window.scrollTo(0, 0), 100);
+
+  // ---- parallax (page-bg + side panel boston-bg move at different rates) ----
+  const parallaxTargets = [
+    document.querySelector('.page-bg-img'),
+    document.querySelector('.boston-bg'),
+  ].filter(Boolean);
+  let pxTarget = 0, pyTarget = 0, pxCur = 0, pyCur = 0, parallaxRaf = null;
+  function parallaxLoop(){
+    pxCur += (pxTarget - pxCur) * 0.08;
+    pyCur += (pyTarget - pyCur) * 0.08;
+    parallaxTargets.forEach(t => {
+      t.style.setProperty('--px', pxCur.toFixed(3));
+      t.style.setProperty('--py', pyCur.toFixed(3));
+    });
+    if (Math.abs(pxTarget - pxCur) > 0.001 || Math.abs(pyTarget - pyCur) > 0.001){
+      parallaxRaf = requestAnimationFrame(parallaxLoop);
+    } else {
+      parallaxRaf = null;
+    }
+  }
+  function nudge(x, y){
+    pxTarget = Math.max(-1, Math.min(1, x));
+    pyTarget = Math.max(-1, Math.min(1, y));
+    if (!parallaxRaf) parallaxRaf = requestAnimationFrame(parallaxLoop);
+  }
+  if (window.matchMedia('(pointer:fine)').matches){
+    window.addEventListener('mousemove', e => {
+      nudge(
+        (e.clientX / window.innerWidth)  * 2 - 1,
+        (e.clientY / window.innerHeight) * 2 - 1
+      );
+    }, {passive:true});
+  }
+  // tablet tilt parallax
+  window.addEventListener('deviceorientation', e => {
+    if (e.beta == null || e.gamma == null) return;
+    nudge((e.gamma||0) / 30, ((e.beta||0) - 30) / 30);
+  }, {passive:true});
+  </script>
+</body>
+</html>
